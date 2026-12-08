@@ -29,6 +29,13 @@ Seite" zeigen danach in die Kopie und nicht mehr ins Original.
 importieren* liest so eine Datei wieder ein. Ein importiertes Profil kommt
 immer hinzu und ersetzt nie ein vorhandenes.
 
+Ein exportiertes Profil nennt die Plugins, die es benutzt, samt Version.
+Fehlt beim Einspielen eines davon, ist es zu alt oder abgeschaltet, zeigt
+die App eine Liste. Was der Store in passender Fassung hat, lässt sich dort
+gleich installieren oder aktualisieren, ein abgeschaltetes Plugin
+einschalten. Dasselbe gilt für eine eingespielte Sicherung. Ältere Pakete
+ohne diese Angabe gehen auch, dann fehlt nur die Mindestversion.
+
 Das letzte Profil lässt sich nicht löschen, denn ein Deck ohne Profil hätte
 keine Seite und damit nichts anzuzeigen. Wird ein Profil gelöscht, das gerade
 ein Deck anzeigt, wandert dieses Deck auf ein anderes.
@@ -87,7 +94,18 @@ aus einer festen Annahme. Ein Stream Deck XL zeigt 8 × 4 Tasten, ein Mini
 
 Entwickelt und am Gerät getestet ist der **Stream Deck +**. Die übrigen
 Modelle sind gegen vorgetäuschte Gerätemeldungen getestet, aber nie an echter
-Hardware.
+Hardware. Dazu gehören Original, Mini (auch die Discord-Ausgabe), Neo, XL,
+Pedal, Studio und Stream Deck + XL. Der Studio hat zwei Dials ohne
+Touchstrip, der + XL sechs Dials über einem durchgehenden Streifen.
+
+Der **Neo** hat unter den acht Tasten eine kleine Infoleiste (248 × 58
+Pixel) und links und rechts davon je eine Touch-Taste. Die Touch-Tasten
+blättern eine Seite zurück und vor und leuchten nur, wenn es in diese
+Richtung weitergeht. Die Infoleiste zeigt von sich aus Seite und Uhrzeit.
+Im Editor steht sie unter den Tasten und lässt sich belegen wie eine Taste,
+allerdings nur mit Aktionen, die etwas anzeigen: Lautstärke,
+Systemmonitor, Seitenzahl und was Plugins dafür freigeben. Drücken lässt
+sie sich nicht.
 
 ---
 

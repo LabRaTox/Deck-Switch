@@ -223,7 +223,21 @@ def main() -> int:
         help="Entwicklungsmodus: erlaubt auch den Vite-Dev-Server als Herkunft",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="Debug-Ausgaben")
+    parser.add_argument(
+        "--mcp-stdio",
+        action="store_true",
+        help="MCP über stdin/stdout an den laufenden Dienst durchreichen (für KI-Assistenten)",
+    )
     args = parser.parse_args()
+
+    if args.mcp_stdio:
+        # Kein Logging-Aufbau, kein Umzug: stdout gehört allein dem Protokoll,
+        # und gearbeitet wird im laufenden Dienst, nicht hier.
+        from .config import ConfigStore
+        from .mcp import stdio_bruecke
+
+        store = ConfigStore(Path(args.config) if args.config else None)
+        return stdio_bruecke(args.port or store.peek_app().port)
 
     # Vor allem anderen: Schon das Logging legt das Datenverzeichnis an, und
     # ein vorhandenes Ziel hält den Umzug aus den alten Ordnern auf.

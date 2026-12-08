@@ -1,7 +1,7 @@
 # Maintainer: LabRaTox <278214024+LabRaTox@users.noreply.github.com>
 
 pkgname=deckswitch
-pkgver=1.4.2
+pkgver=1.4.5
 pkgrel=1
 pkgdesc="Independent Elgato Stream Deck control software with its own plugin system"
 arch=('x86_64')
@@ -18,7 +18,7 @@ depends=(
   'python-fastapi'
   'python-multipart'
   'python-pydantic'
-  'python-dbus-next'
+  'python-dbus-fast'
   'python-evdev'
   'python-xkbcommon'
   'python-elgato-streamdeck'

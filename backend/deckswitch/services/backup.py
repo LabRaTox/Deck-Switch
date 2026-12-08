@@ -247,8 +247,12 @@ def _gleicher_inhalt(name: str, inhalt: bytes) -> bool:
 # --------------------------------------------------------- Sicherungspaket
 
 
-def make_archive(store: ConfigStore) -> bytes:
-    """Schnürt Konfiguration und eigene Bilder zu einem Paket."""
+def make_archive(store: ConfigStore, plugins: dict[str, str] | None = None) -> bytes:
+    """Schnürt Konfiguration und eigene Bilder zu einem Paket.
+
+    ``plugins`` (``{plugin_id: version}``) landet im Manifest. Beim
+    Einspielen lässt sich daran sagen, was fehlt oder zu alt ist.
+    """
     puffer = io.BytesIO()
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as zf:
         bilder = 0
@@ -260,7 +264,9 @@ def make_archive(store: ConfigStore) -> bytes:
                     zf.write(datei, f"{ordnername}/{datei.name}")
                     bilder += 1
         zf.writestr("config.json", store.export_json())
-        zf.writestr("manifest.json", _manifest(ARCHIVE_KIND, images=bilder))
+        zf.writestr(
+            "manifest.json", _manifest(ARCHIVE_KIND, images=bilder, plugins=plugins or {})
+        )
     return puffer.getvalue()
 
 
@@ -351,8 +357,13 @@ def restore_snapshot(name: str, store: ConfigStore) -> Config:
 # ----------------------------------------------------------- Profilpaket
 
 
-def export_profile(store: ConfigStore, profile_id: str) -> bytes:
-    """Packt ein einzelnes Profil samt der darin verwendeten Bilder."""
+def export_profile(
+    store: ConfigStore, profile_id: str, plugins: dict[str, str] | None = None
+) -> bytes:
+    """Packt ein einzelnes Profil samt der darin verwendeten Bilder.
+
+    ``plugins`` wie bei :func:`make_archive`.
+    """
     profil = store.config.profiles.get(profile_id)
     if profil is None:
         raise BackupError(texte.t("backup.dieses_profil_gibt_nicht"))
@@ -376,9 +387,36 @@ def export_profile(store: ConfigStore, profile_id: str) -> bytes:
         )
         zf.writestr(
             "manifest.json",
-            _manifest(PROFILE_KIND, name=profil.name, images=mitgenommen),
+            _manifest(
+                PROFILE_KIND, name=profil.name, images=mitgenommen, plugins=plugins or {}
+            ),
         )
     return puffer.getvalue()
+
+
+def paket_plugins(daten: bytes) -> dict[str, str]:
+    """Die Plugins, die ein Paket laut Manifest braucht: ``{id: version}``.
+
+    Leer bei Paketen aus Fassungen, die das noch nicht notiert haben, und
+    bei allem, was sich nicht lesen lässt. Die Belegungen selbst nennen die
+    Kennungen ohnehin, nur ohne Version.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(daten)) as zf:
+            roh = json.loads(zf.read("manifest.json").decode("utf-8"))
+    except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError):
+        return {}
+    plugins = roh.get("plugins") if isinstance(roh, dict) else None
+    if not isinstance(plugins, dict):
+        return {}
+    # Eine Version ist kurz. Was länger ist, stammt nicht von uns und würde
+    # beim Vergleichen nur Ärger machen (Python wandelt keine beliebig langen
+    # Ziffernfolgen in Zahlen).
+    return {
+        kennung: version if isinstance(version, str) and len(version) <= 32 else ""
+        for kennung, version in plugins.items()
+        if isinstance(kennung, str) and 0 < len(kennung) <= 128
+    }
 
 
 def import_profile(daten: bytes, store: ConfigStore) -> Profile:
@@ -415,6 +453,7 @@ def import_profile(daten: bytes, store: ConfigStore) -> Profile:
 
     # Neue Kennung, damit ein zweiter Import daneben landet statt darüber.
     profil.id = type(profil)().id
+    _ohne_ki_freigaben(profil)
     vergeben = {p.name for p in store.config.profiles.values()}
     if profil.name in vergeben:
         nummer = 2
@@ -425,3 +464,26 @@ def import_profile(daten: bytes, store: ConfigStore) -> Profile:
     store.config.profiles[profil.id] = profil
     store.save()
     return profil
+
+
+def _ohne_ki_freigaben(profil: Profile) -> None:
+    """Nimmt alle Freigaben für KI-Assistenten aus einem fremden Profil.
+
+    Freigeben soll nur, wer am Rechner sitzt. Brächte ein weitergegebenes
+    Profil eigene Freigaben mit, könnte ein Assistent dessen Tasten auslösen,
+    und die Beschreibung des Absenders landete als Text beim Modell.
+    """
+
+    def leeren(slot) -> None:
+        if slot is None:
+            return
+        slot.ai = None
+        for zweig in (slot.long_press, slot.double_press, slot.turn_left, slot.turn_right):
+            leeren(zweig)
+        for eintrag in slot.stack:
+            leeren(eintrag)
+
+    for seite in profil.pages.values():
+        for _art, belegungen in seite.alle_belegungen():
+            for slot in belegungen.values():
+                leeren(slot)

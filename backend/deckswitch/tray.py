@@ -6,7 +6,7 @@ Gerätezustand: verbunden, gedimmt oder getrennt.
 
 Umgesetzt über StatusNotifierItem — den D-Bus-Standard, den KDE Plasma,
 GNOME (mit Erweiterung), Waybar und andere Leisten verstehen. Das vermeidet
-eine GUI-Abhängigkeit im Backend: kein GTK, kein Qt, nur ``dbus-next``, das
+eine GUI-Abhängigkeit im Backend: kein GTK, kein Qt, nur ``dbus-fast``, das
 ohnehin für D-Bus gebraucht wird.
 
 Fehlt die Sitzung oder die Leiste (Server, TTY), wird das Tray still
@@ -19,15 +19,14 @@ import asyncio
 import contextlib
 import logging
 import os
-import struct
 import subprocess
 import webbrowser
 from collections.abc import Callable
 
-from dbus_next import BusType, Variant
-from dbus_next.aio import MessageBus
-from dbus_next.service import ServiceInterface, dbus_property, method, signal
-from dbus_next.constants import PropertyAccess
+from dbus_fast import BusType, Variant
+from dbus_fast.aio import MessageBus
+from dbus_fast.service import ServiceInterface, dbus_property, method, signal
+from dbus_fast.constants import PropertyAccess
 from PIL import Image
 
 from . import paths
@@ -59,10 +58,9 @@ def _argb_pixmap(image: Image.Image) -> list:
     in Little-Endian, die Kanäle müssen also umsortiert werden.
     """
     rgba = image.convert("RGBA")
-    data = bytearray()
-    for r, g, b, a in rgba.getdata():
-        data += struct.pack(">BBBB", a, r, g, b)
-    return [[rgba.width, rgba.height, bytes(data)]]
+    r, g, b, a = rgba.split()
+    data = Image.merge("RGBA", (a, r, g, b)).tobytes()
+    return [[rgba.width, rgba.height, data]]
 
 
 # --------------------------------------------------------------------------
@@ -224,7 +222,7 @@ class TrayItem(ServiceInterface):
     def Scroll(self, delta: "i", orientation: "s"):  # noqa: F821
         self.tray.on_scroll(delta)
 
-    # Signale ohne Nutzdaten: dbus-next leitet die leere Signatur daraus ab,
+    # Signale ohne Nutzdaten: dbus-fast leitet die leere Signatur daraus ab,
     # dass keine Rückgabe-Annotation angegeben ist.
     @signal()
     def NewIcon(self):

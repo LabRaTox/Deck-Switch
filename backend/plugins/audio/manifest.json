@@ -22,10 +22,7 @@
         "de": "Drehen ändert die Lautstärke, Druck schaltet stumm.",
         "en": "Rotate to change volume, push to mute."
       },
-      "inputs": [
-        "dial",
-        "key"
-      ],
+      "inputs": ["dial", "key", "infobar"],
       "default_icon": "volume",
       "default_label": {
         "de": "Lautstärke",

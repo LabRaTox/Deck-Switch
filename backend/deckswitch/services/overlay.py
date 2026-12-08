@@ -27,9 +27,9 @@ import logging
 import os
 import subprocess
 
-from dbus_next import BusType, Message, MessageType
-from dbus_next.aio import MessageBus
-from dbus_next.service import ServiceInterface, method
+from dbus_fast import BusType, Message, MessageType
+from dbus_fast.aio import MessageBus
+from dbus_fast.service import ServiceInterface, method
 
 from .. import paths
 from .. import texte
@@ -68,7 +68,7 @@ class _CursorReceiver(ServiceInterface):
         super().__init__(BUS_NAME)
         self._ziel = ziel
 
-    # Ohne Rückgabe-Annotation: dbus_next liest die Signatur aus den
+    # Ohne Rückgabe-Annotation: dbus_fast liest die Signatur aus den
     # Annotationen und akzeptiert dort nur D-Bus-Typen, kein ``None``.
     @method()
     def Cursor(self, x: "i", y: "i"):  # noqa: N802,F821 - D-Bus-Signatur

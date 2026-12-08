@@ -164,7 +164,8 @@ class AudioPlugin(ActionPlugin):
         state = self.get_state(action_id, settings, ctx)
         level = self._level(action_id, settings)
 
-        if ctx.input_type == "dial":
+        # Die Neo-Leiste ist so flach wie ein Segment, nur breiter.
+        if ctx.input_type in ("dial", "infobar"):
             return self._render_segment(action_id, settings, ctx, state, level)
 
         width, height = ctx.size

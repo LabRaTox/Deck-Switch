@@ -192,6 +192,36 @@ Both take either an uploaded image or a plugin. Plugins for this carry
 from `CanvasPlugin` and get nothing but a canvas. How the result is spread
 across keys and segments is the app's job.
 
+## AI assistants (MCP)
+
+An AI assistant such as Claude can trigger keys once you release them for
+it. The inspector has *Release for AI assistants* at the bottom. Use the
+field below it to say what the key is for, for example "Mutes the
+microphone in Discord". The assistant sees that description, the label and
+the action name, and nothing else of the deck. Keys and dials can be
+released. A dial is then pushed, not turned.
+
+Triggering works like a short press. The deck stays on the page it is
+showing, even when the key lives on another one. The profiles currently on
+a deck are reachable. An imported profile brings no releases along, only
+the person at the computer sets them.
+
+Assistants connect through the Model Context Protocol. The settings show
+the address under *AI assistants (MCP)*, normally
+`http://127.0.0.1:8770/mcp`. For Claude Code that is
+
+```sh
+claude mcp add --transport http deckswitch http://127.0.0.1:8770/mcp
+```
+
+Clients that prefer to launch a command get `deckswitch --mcp-stdio`. For
+an install from source the settings page shows the full command with the
+venv's Python. The command only relays, the backend has to be running.
+
+Access sits on the same port as the interface and, like it, is only
+reachable from this computer. Requests from a foreign web page are
+refused.
+
 ## The tray icon
 
 While the backend runs, an icon appears in the system tray. It shows the

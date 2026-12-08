@@ -1,6 +1,6 @@
 pkgbase = deckswitch
 	pkgdesc = Independent Elgato Stream Deck control software with its own plugin system
-	pkgver = 1.4.2
+	pkgver = 1.4.5
 	pkgrel = 1
 	url = https://github.com/LabRaTox/Deck-Switch
 	install = deckswitch.install
@@ -20,7 +20,7 @@ pkgbase = deckswitch
 	depends = python-fastapi
 	depends = python-multipart
 	depends = python-pydantic
-	depends = python-dbus-next
+	depends = python-dbus-fast
 	depends = python-evdev
 	depends = python-xkbcommon
 	depends = python-elgato-streamdeck
@@ -46,7 +46,7 @@ pkgbase = deckswitch
 	optdepends = spectacle: Bildschirmfotos
 	optdepends = kscreen-doctor: Bildschirme an- und ausschalten
 	optdepends = noto-fonts: Schriften für Tastenbeschriftungen
-	source = deckswitch-1.4.2.tar.gz::https://github.com/LabRaTox/Deck-Switch/archive/refs/tags/v1.4.2.tar.gz
+	source = deckswitch-1.4.5.tar.gz::https://github.com/LabRaTox/Deck-Switch/archive/refs/tags/v1.4.5.tar.gz
 	sha256sums = bb9be6c513f683f6a1f9c2eb251b9a4b92bf6cc4f69d23906e9df14011f21eb4
 
 pkgname = deckswitch

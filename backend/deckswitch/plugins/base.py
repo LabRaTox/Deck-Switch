@@ -33,7 +33,9 @@ if TYPE_CHECKING:  # pragma: no cover - nur für Typprüfung
 
 log = logging.getLogger(__name__)
 
-InputType = Literal["key", "dial"]
+#: Wo eine Belegung sitzt. ``infobar`` ist die Leiste des Stream Deck Neo:
+#: Sie zeigt nur an, Eingaben kommen dort keine an.
+InputType = Literal["key", "dial", "infobar"]
 
 
 def plugin_text(plugin_dir: Path, plugin_id: str, schluessel: str, werte: dict) -> str:

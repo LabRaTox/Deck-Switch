@@ -64,6 +64,13 @@ SWIPE_COOLDOWN_S = 0.6
 TRANSPARENT_BACKGROUND = Background(kind="solid", color="#00000000")
 
 
+#: Maße der Neo-Leiste, für den Editor ohne angeschlossenes Gerät.
+NEO_LEISTE = (248, 58)
+#: Farben der Touch-Tasten neben der Leiste: an, wenn es zu blättern gibt.
+TOUCH_AN = (255, 255, 255)
+TOUCH_AUS = (0, 0, 0)
+
+
 def _im_loop(methode):
     """Lässt eine Methode immer im Event-Loop laufen.
 
@@ -177,6 +184,8 @@ class Deck:
         self._wallpaper_cache = wallpaper.WallpaperCache()
 
         # Wischgesten
+        #: Welche Minute die Standardanzeige der Neo-Leiste zuletzt zeigte.
+        self._leisten_minute = ""
         self._swipe_distance = 0.0
         self._swipe_last_at = 0.0
         self._swipe_blocked_until = 0.0
@@ -299,6 +308,7 @@ class Deck:
             self.binding.name = info.deck_type or "Deck"
 
         self.device.on_key = self._key_event_threadsafe
+        self.device.on_touch_key = self._touch_key_threadsafe
         self.device.on_dial_rotate = self._dial_rotate_threadsafe
         self.device.on_dial_push = self._dial_push_threadsafe
         self.device.on_touch = self._touch_threadsafe
@@ -408,7 +418,7 @@ class Deck:
             if page_id
             else self.current_page
         )
-        return (page.keys if input_type == "key" else page.dials).get(index)
+        return page.slots(input_type).get(index)
 
     def slot_at(self, input_type: str, index: int) -> Slot | None:
         """Die Belegung, die gerade *gilt*.
@@ -477,11 +487,7 @@ class Deck:
                 suffix = f"stack{position}"
         key = f"{page_id}:{input_type}:{index}" + (f":{suffix}" if suffix else "")
         existing = self._contexts.get(key)
-        size = (
-            self.device.info.key_size
-            if input_type == "key"
-            else self.device.info.segment_size
-        )
+        size = self.groesse(input_type)
         if existing is not None and existing.slot is slot:
             existing.settings = slot.settings
             existing.appearance = slot.appearance
@@ -585,7 +591,7 @@ class Deck:
         page = profile.pages.get(ctx.page_id)
         if page is None:
             return False
-        mapping = page.keys if ctx.input_type == "key" else page.dials
+        mapping = page.slots(ctx.input_type)
         base = mapping.get(ctx.index)
         if base is None:
             return False
@@ -732,6 +738,17 @@ class Deck:
             # zu einem Frame statt jedes Delta einzeln zu zeichnen.
             await asyncio.sleep(0.02)
 
+    def groesse(self, input_type: str) -> tuple[int, int]:
+        """Die Fläche, auf der eine Belegung dieser Art gezeichnet wird."""
+        info = self.device.info
+        if input_type == "key":
+            return info.key_size
+        if input_type == "infobar":
+            # Ohne angeschlossenen Neo die Maße seiner Leiste, damit sich
+            # die Belegung im Editor vorbereiten lässt.
+            return info.screen_size if info.has_infobar else NEO_LEISTE
+        return info.segment_size
+
     def _all_targets(self) -> list[tuple[str, int]]:
         keys = self.device.info.key_count or 8
         # Kein ``or 4`` für die Dials: Ein Deck ohne Drehregler meldet hier
@@ -739,7 +756,10 @@ class Deck:
         # das ohne Regler eingerichtet wurde. Der Ersatzwert ließ uns vier
         # Segmente der Größe 0×0 zeichnen, und daran starb die Renderschleife.
         dials = max(0, self.device.info.dial_count)
-        return [("key", i) for i in range(keys)] + [("dial", i) for i in range(dials)]
+        ziele = [("key", i) for i in range(keys)] + [("dial", i) for i in range(dials)]
+        if self.device.info.has_infobar:
+            ziele.append(("infobar", 0))
+        return ziele
 
     async def _render_target(self, input_type: str, index: int) -> None:
         if not self.device.connected:
@@ -750,11 +770,7 @@ class Deck:
         if self._screensaver_task is not None:
             return
         slot = self.slot_at(input_type, index)
-        size = (
-            self.device.info.key_size
-            if input_type == "key"
-            else self.device.info.segment_size
-        )
+        size = self.groesse(input_type)
         # Nichts zu zeichnen, wenn das Gerät für diese Art keine Fläche hat.
         # Ohne die Prüfung liefe alles Weitere auf ein Bild der Größe 0 zu,
         # und Pillow bricht dort mitten im Zeichnen ab.
@@ -768,6 +784,19 @@ class Deck:
                 else await self.render_slot(slot, input_type, index, size)
             )
             await self._zeige_taste(index, image)
+            return
+
+        if input_type == "infobar":
+            if slot is None:
+                # Die Minute merkt sich nur, was wirklich aufs Gerät geht.
+                # Eine Vorschau für die GUI darf den Tick nicht glauben
+                # lassen, das Gerät zeige schon die neue Uhrzeit.
+                self._leisten_minute = time.strftime("%H:%M")
+                image = self._standard_leiste(self.current_page, size)
+            else:
+                image = await self.render_slot(slot, input_type, index, size)
+            await self._zeige_leiste(image)
+            self._faerbe_touch_tasten()
             return
 
         # Touchstrip: erst das Seitenbild, dann die Belegung darüber.
@@ -824,6 +853,64 @@ class Deck:
         if daten is None or device is not self.device or self._screensaver_task is not None:
             return
         device.write_touchscreen_image(daten, x=x, y=0, width=image.width, height=image.height)
+
+    async def _zeige_leiste(self, image: Image.Image) -> None:
+        """Wie :meth:`_zeige_taste`, für die Infoleiste des Neo."""
+        device = self.device
+        vorbereiten = getattr(device, "prepare_screen_image", None)
+        if vorbereiten is None:
+            return
+        daten = await asyncio.get_running_loop().run_in_executor(
+            self._bild_executor(), vorbereiten, image
+        )
+        if daten is None or device is not self.device or self._screensaver_task is not None:
+            return
+        device.write_screen_image(daten)
+
+    def _standard_leiste(self, page: Page, size: tuple[int, int]) -> Image.Image:
+        """Die Neo-Leiste ohne Belegung: Seitenname, Position, Uhrzeit."""
+        geschwister = self.profile.children(page.parent_id)
+        nummer = next((i + 1 for i, p in enumerate(geschwister) if p.id == page.id), 1)
+        return self.runtime.render.infobar_standard(
+            size,
+            seite=page.name,
+            nummer=nummer,
+            anzahl=len(geschwister),
+            uhrzeit=time.strftime("%H:%M"),
+        )
+
+    async def _leiste_aus(self) -> None:
+        """Infoleiste schwarz, Touch-Tasten aus. Für den Schoner.
+
+        Der Schoner bespielt nur die Tasten. Ohne das stünden darunter
+        weiter Seitenname und eine Uhr, die nicht mehr weiterläuft.
+        """
+        info = self.device.info
+        if not info.has_infobar:
+            return
+        vorbereiten = getattr(self.device, "prepare_screen_image", None)
+        if vorbereiten is not None:
+            daten = await asyncio.get_running_loop().run_in_executor(
+                self._bild_executor(), vorbereiten, Image.new("RGB", info.screen_size, "black")
+            )
+            if daten is not None:
+                self.device.write_screen_image(daten)
+        setzen = getattr(self.device, "set_touch_key_color", None)
+        if setzen is not None:
+            for i in range(info.touch_key_count):
+                setzen(i, TOUCH_AUS)
+
+    def _faerbe_touch_tasten(self) -> None:
+        """Die Touch-Tasten leuchten nur, wenn es etwas zu blättern gibt."""
+        info = self.device.info
+        if not info.touch_key_count:
+            return
+        farbe = TOUCH_AN if len(self.sibling_pages()) > 1 else TOUCH_AUS
+        setzen = getattr(self.device, "set_touch_key_color", None)
+        if setzen is None:
+            return
+        for i in range(info.touch_key_count):
+            setzen(i, farbe)
 
     async def render_slot(
         self,
@@ -890,12 +977,8 @@ class Deck:
         render = self.runtime.render
         profile = self.profile
         page = profile.pages.get(page_id) or profile.root_page()
-        slot = (page.keys if input_type == "key" else page.dials).get(index)
-        size = (
-            self.device.info.key_size
-            if input_type == "key"
-            else self.device.info.segment_size
-        )
+        slot = page.slots(input_type).get(index)
+        size = self.groesse(input_type)
         # Das Seitenbild gehört auch in die Vorschau — sonst zeigte die GUI
         # etwas anderes als das Gerät, und genau dafür ist sie da.
         base = (
@@ -907,6 +990,8 @@ class Deck:
         if slot is None:
             if input_type == "key":
                 return render.empty_slot(size)
+            if input_type == "infobar":
+                return self._standard_leiste(page, size)
             return base if base is not None else render.blank(size)
 
         # Dial-Stack auflösen.
@@ -1155,7 +1240,7 @@ class Deck:
     def _animated_targets(self) -> list[tuple[str, int]]:
         page = self.current_page
         targets: list[tuple[str, int]] = []
-        for input_type, mapping in (("key", page.keys), ("dial", page.dials)):
+        for input_type, mapping in page.alle_belegungen():
             for index in mapping:
                 slot = self.slot_at(input_type, index)
                 if slot is not None and self._is_animated(slot):
@@ -1194,9 +1279,18 @@ class Deck:
         if not self.device.connected:
             return
 
+        # Die Standardanzeige der Neo-Leiste trägt die Uhrzeit.
+        if (
+            self.device.info.has_infobar
+            and self._screensaver_task is None
+            and 0 not in self.current_page.infobar
+            and time.strftime("%H:%M") != self._leisten_minute
+        ):
+            self._mark_dirty(("infobar", 0))
+
         page = self.current_page
         executor = getattr(self.runtime, "_tick_executor", None)
-        for input_type, mapping in (("key", page.keys), ("dial", page.dials)):
+        for input_type, mapping in page.alle_belegungen():
             for index, slot in list(mapping.items()):
                 active = self.slot_at(input_type, index) or slot
                 plugin = self.runtime.registry.instance(active.plugin_id)
@@ -1289,6 +1383,7 @@ class Deck:
     async def _screensaver_loop(self) -> None:
         """Zeigt den Schoner, bis die Aufgabe abgebrochen wird."""
         try:
+            await self._leiste_aus()
             await self._screensaver_zeigen()
         finally:
             # Endet der Schoner von selbst (Fehler im Plugin, keine Bilder),
@@ -1503,10 +1598,25 @@ class Deck:
     def _touch_threadsafe(self, kind: str, value: dict) -> None:
         self._dispatch(lambda: self.handle_touch(kind, value), "touch")
 
+    def _touch_key_threadsafe(self, index: int, pressed: bool) -> None:
+        self._dispatch(lambda: self.handle_touch_key(index, pressed), f"touchkey:{index}")
+
     def _disconnected_threadsafe(self) -> None:
         self._publish_state_threadsafe()
 
     # -- Tasten ------------------------------------------------------------
+
+    async def handle_touch_key(self, index: int, pressed: bool) -> None:
+        """Die Touch-Tasten neben der Neo-Leiste: links zurück, rechts weiter.
+
+        Genau das tun sie auch in Elgatos Software. Belegen lassen sie sich
+        dort nicht, und eine eigene Belegung bräuchte ein eigenes Raster im
+        Editor für zwei Tasten ohne Bild.
+        """
+        self.wake()
+        if not pressed:
+            return
+        self.step_page(-1 if index == 0 else 1)
 
     async def handle_key(self, index: int, pressed: bool) -> None:
         """Verteilt einen Tastendruck auf Druck, Doppeldruck oder Halten.
@@ -1671,7 +1781,7 @@ class Deck:
                 source="plugin",
                 traceback=traceback.format_exc(),
             )
-        self._mark_dirty(("key", index))
+        self._mark_dirty(("key", index), page_id)
 
     # -- Dials -------------------------------------------------------------
 
@@ -1802,6 +1912,44 @@ class Deck:
             return
         self._dial_long_fired.add(index)
         self.cycle_stack(index)
+
+    async def fire_slot(self, input_type: str, index: int, page_id: str) -> bool:
+        """Löst eine Belegung aus, ohne auf ihre Seite zu wechseln.
+
+        Für Auslöser von außen, etwa einen KI-Assistenten: Die Taste wirkt
+        wie ein kurzer Druck, das Deck zeigt dabei weiter, was es zeigte.
+        Doppeldruck und Halten bleiben außen vor, gemeint ist die Belegung
+        selbst. Ein Dial wird gedrückt, nicht gedreht.
+        """
+        seite = self.profile.pages.get(page_id)
+        if seite is None or input_type not in ("key", "dial"):
+            return False
+        slot = seite.slots(input_type).get(index)
+        if slot is None:
+            return False
+        if input_type == "key":
+            await self._fire_key(slot, index, page_id, down=True)
+            await self._fire_key(slot, index, page_id, down=False)
+            return True
+        # Wie ein echter Druck trifft es den Eintrag, der im Stapel oben liegt.
+        position = self.stack_index(index, page_id)
+        if 0 < position <= len(slot.stack):
+            slot = slot.stack[position - 1]
+        plugin = self.runtime.registry.instance(slot.plugin_id)
+        if plugin is None:
+            self.runtime._record_error(
+                slot.plugin_id, texte.t("deck.plugin_nicht_geladen", plugin_id=slot.plugin_id)
+            )
+            return False
+        ctx = self.context("dial", index, slot, page_id=page_id)
+        try:
+            await self.runtime._call_hook(plugin.on_dial_push, slot.action_id, slot.settings, ctx)
+        except Exception as exc:
+            self.runtime._record_error(
+                slot.plugin_id, f"on_dial_push({slot.action_id}): {exc}", source="plugin"
+            )
+        self._mark_dirty(("dial", index), page_id)
+        return True
 
     async def _fire_dial_push(self, index: int) -> None:
         slot = self.slot_at("dial", index)

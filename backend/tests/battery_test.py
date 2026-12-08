@@ -2,7 +2,7 @@
 
 Kein Systembus und kein echtes headsetcontrol: UPower ist eine Attrappe, die
 auf dieselben D-Bus-Aufrufe antwortet und Signale als echte
-``dbus_next``-Nachrichten schickt. headsetcontrol wird durch eine Funktion
+``dbus_fast``-Nachrichten schickt. headsetcontrol wird durch eine Funktion
 ersetzt, die festgelegte Ausgaben zurückgibt. Die Geräte hier sind
 ausgedacht und tragen nur neutrale Namen.
 
@@ -27,7 +27,7 @@ PLUGIN_DIR = pathlib.Path(__file__).resolve().parents[2] / "plugin-sources" / "b
 import _pluginlader  # noqa: E402
 _pluginlader.ueberspringe_ohne(PLUGIN_DIR)
 
-from dbus_next import Message, MessageType, Variant  # noqa: E402
+from dbus_fast import Message, MessageType, Variant  # noqa: E402
 
 from deckswitch import texte as kern_texte  # noqa: E402
 from deckswitch.config import Appearance, Slot, default_config  # noqa: E402

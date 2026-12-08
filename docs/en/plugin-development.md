@@ -146,6 +146,13 @@ An action knows these fields besides `id`, `name`, `inputs`,
   `open_uri` and `process_control`. An entry in a field's `options` can
   carry `requires` as well, the interface then marks only that entry.
 
+`inputs` says where an action may go. Besides `"key"` and `"dial"` there is
+`"infobar"` for the bar on the Stream Deck Neo. It measures 248 × 58 pixels
+and cannot be pressed, it is meant for displays. An action that offers it
+gets `ctx.input_type == "infobar"` in `render`, with `ctx.size` holding the
+bar's size. Without an image of its own the app puts icon and text side by
+side instead of on top of each other.
+
 ### plugin.py
 
 ```python
@@ -241,7 +248,7 @@ interface then shows nothing there.
 The same action can be assigned several times, one key per output device
 say. The `ctx` tells you which assignment is up:
 
-* `ctx.index`, `ctx.input_type` (`"key"`/`"dial"`), `ctx.page_id`,
+* `ctx.index`, `ctx.input_type` (`"key"`, `"dial"` or `"infobar"`), `ctx.page_id`,
   `ctx.profile_id`
 * `ctx.key` is a stable name for the assignment (page, input type, index),
   for example as `owner` for the soundboard

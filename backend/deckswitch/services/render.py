@@ -140,6 +140,12 @@ def list_font_families() -> list[str]:
     return sorted(families, key=str.lower)
 
 
+#: Ab diesem Verhältnis Breite zu Höhe stehen Symbol und Text nebeneinander.
+#: Ein Dial-Segment (200 × 100) bleibt darunter, die Neo-Leiste (248 × 58)
+#: liegt darüber.
+QUER_AB = 3
+
+
 class RenderService:
     def __init__(self, icons) -> None:
         self.icons = icons
@@ -252,6 +258,14 @@ class RenderService:
         nutzbar = max(1, height - max(0, reserve_bottom))
         draw = ImageDraw.Draw(image)
 
+        if width >= QUER_AB * height:
+            return self._compose_quer(
+                image, draw, icon=icon, label=label, label_size=label_size,
+                label_color=label_color, label_font=label_font,
+                label_bold=label_bold, label_italic=label_italic,
+                label_align=label_align, nutzbar=nutzbar,
+            )
+
         font = load_font(
             max(6, int(label_size)), bold=label_bold, family=label_font, italic=label_italic
         )
@@ -302,6 +316,82 @@ class RenderService:
                         fill=color,
                         width=thickness,
                     )
+        return image
+
+    def _compose_quer(
+        self,
+        image: Image.Image,
+        draw: ImageDraw.ImageDraw,
+        *,
+        icon: Image.Image | None,
+        label: str,
+        label_size: int,
+        label_color: str,
+        label_font: str,
+        label_bold: bool,
+        label_italic: bool,
+        label_align: str,
+        nutzbar: int,
+    ) -> Image.Image:
+        """Symbol links, Text daneben: für flache Flächen wie die Neo-Leiste.
+
+        Übereinander passt dort beides nicht. Bei 58 px Höhe bliebe für das
+        Symbol über einer Zeile Text kaum ein Daumennagel übrig.
+        """
+        width, _height = image.size
+        pad = max(4, nutzbar // 8)
+        links = pad
+        if icon is not None:
+            image.alpha_composite(icon, (pad, max(0, (nutzbar - icon.height) // 2)))
+            links = pad + icon.width + pad
+        if not label:
+            return image
+
+        font = load_font(
+            max(6, int(label_size)), bold=label_bold, family=label_font, italic=label_italic
+        )
+        breite = max(1, width - links - pad)
+        zeilen = self._wrap(draw, label, font, breite)
+        zeilenhoehe = int(label_size * 1.15)
+        # Was nicht in die Höhe passt, fällt weg, statt über den Rand zu laufen.
+        zeilen = zeilen[: max(1, nutzbar // max(1, zeilenhoehe))]
+        oben = (nutzbar - len(zeilen) * zeilenhoehe) // 2
+        farbe = parse_color(label_color, (255, 255, 255, 255))
+        for i, zeile in enumerate(zeilen):
+            bbox = draw.textbbox((0, 0), zeile, font=font)
+            textbreite = bbox[2] - bbox[0]
+            if label_align == "right":
+                x = width - pad - textbreite - bbox[0]
+            elif label_align == "center":
+                x = links + (breite - textbreite) // 2 - bbox[0]
+            else:
+                x = links - bbox[0]
+            draw.text((x, oben + i * zeilenhoehe), zeile, font=font, fill=farbe,
+                      stroke_width=1, stroke_fill=(0, 0, 0, 190))
+        return image
+
+    def infobar_standard(
+        self, size: tuple[int, int], *, seite: str, nummer: int, anzahl: int, uhrzeit: str
+    ) -> Image.Image:
+        """Was die Neo-Leiste ohne Belegung zeigt: Seite, Position, Uhrzeit."""
+        image = Image.new("RGBA", size, (0, 0, 0, 255))
+        width, height = size
+        pad = max(4, height // 6)
+        gross = max(8, round(height * 0.36))
+        klein = max(7, round(height * 0.26))
+        rechts_breite = round(width * 0.3)
+        self.draw_text_at(
+            image, uhrzeit, x=width - pad, y=pad, size=gross, bold=True, align="right"
+        )
+        if anzahl > 1:
+            self.draw_text_at(
+                image, f"{nummer}/{anzahl}", x=width - pad, y=height - pad - klein,
+                size=klein, color="#9ca3af", align="right",
+            )
+        self.draw_text_at(
+            image, seite, x=pad, y=(height - gross) // 2, size=gross, bold=True,
+            max_width=width - 3 * pad - rechts_breite,
+        )
         return image
 
     # -- Bausteine für Plugins --------------------------------------------

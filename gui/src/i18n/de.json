@@ -83,7 +83,10 @@
     "pasteEmpty": "Die Zwischenablage ist leer.",
     "pasteWrongInput": "Die kopierte Aktion lässt sich nicht auf {{input}} legen.",
     "aKey": "eine Taste",
-    "aDial": "ein Dial"
+    "aDial": "ein Dial",
+    "infobar": "Infoleiste",
+    "infobarHint": "Zeigt ohne Belegung Seite und Uhrzeit. Die Touch-Tasten daneben blättern durch die Seiten.",
+    "anInfobar": "die Infoleiste"
   },
   "inspector": {
     "title": "Eigenschaften",
@@ -156,7 +159,13 @@
     "remove_right": "Rechtsdrehung entfernen",
     "unavailable": "Wirkungslos in dieser Sitzung: {{reason}}",
     "badgeKey": "Taste {{number}}",
-    "badgeDial": "Dial {{number}}"
+    "badgeDial": "Dial {{number}}",
+    "badgeInfobar": "Infoleiste",
+    "ai": "KI-Assistenten",
+    "aiRelease": "Für KI-Assistenten freigeben",
+    "aiHint": "Ein angebundener Assistent (etwa Claude) darf diese Belegung dann auslösen. Alles andere am Deck sieht er nicht.",
+    "aiDescription": "Wofür ist sie da?",
+    "aiPlaceholder": "z. B. Schaltet das Mikrofon in Discord stumm"
   },
   "icons": {
     "title": "Icon auswählen",
@@ -702,5 +711,32 @@
     "export": "Exportieren",
     "import": "Profil importieren",
     "importDone": "Profil „{{name}}“ importiert"
+  },
+  "fehlend": {
+    "titel": "Fehlende Plugins",
+    "einleitung": "Das eingespielte Profil benutzt Plugins, die hier fehlen oder nicht passen. Tasten damit bleiben leer, bis das erledigt ist.",
+    "fehlt": "Nicht installiert",
+    "fehltVersion": "Nicht installiert, gebraucht wird {{version}} oder neuer",
+    "zuAlt": "Installiert ist {{installiert}}, gebraucht wird {{noetig}}",
+    "abgeschaltet": "Installiert, aber abgeschaltet",
+    "installieren": "{{version}} installieren",
+    "aktualisieren": "Auf {{version}} aktualisieren",
+    "einschalten": "Einschalten",
+    "laeuft": "Läuft …",
+    "erledigt": "Erledigt",
+    "eingebaut": "Kommt mit einer neueren DECK//SWITCH.",
+    "nichtImStore": "Im Store nicht zu finden.",
+    "alle": "{{count}} Plugin installieren",
+    "alle_other": "Alle {{count}} installieren"
+  },
+  "ki": {
+    "title": "KI-Assistenten (MCP)",
+    "intro": "Über MCP kann ein KI-Assistent Tasten auslösen, die du im Inspector dafür freigegeben hast. Mehr darf er nicht. Der Zugang ist nur auf diesem Rechner erreichbar.",
+    "http": "Claude Code und andere Clients mit HTTP",
+    "stdio": "Clients, die einen Befehl starten",
+    "released": "{{count}} Taste freigegeben",
+    "released_other": "{{count}} Tasten freigegeben",
+    "none": "Noch keine. Freigeben lässt sich jede Taste und jeder Dial im Inspector.",
+    "noDescription": "ohne Beschreibung"
   }
 }

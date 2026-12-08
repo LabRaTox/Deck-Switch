@@ -22,7 +22,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .. import paths
-from . import abhaengigkeiten
+from . import abhaengigkeiten, kompat
 from .base import ActionPlugin, CanvasPlugin, Manifest, Services
 from .. import texte
 
@@ -289,6 +289,7 @@ class PluginRegistry:
         importlib.invalidate_caches()
 
         abhaengigkeiten.anmelden(manifest.id)
+        kompat.einrichten()
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         # Plugin-Ordner in den Suchpfad, damit mehrdateiige Plugins ihre

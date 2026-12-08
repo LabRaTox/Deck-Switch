@@ -201,7 +201,8 @@ def speichern(bild, name):
 def farbig(bild, farbe, toleranz=40):
     """Gibt es Pixel in ungefähr dieser Farbe?"""
     ziel = tuple(int(farbe[i:i + 2], 16) for i in (1, 3, 5))
-    for pixel in bild.convert("RGB").getdata():
+    rgb = bild.convert("RGB")
+    for _anzahl, pixel in rgb.getcolors(rgb.width * rgb.height):
         if all(abs(pixel[i] - ziel[i]) <= toleranz for i in range(3)):
             return True
     return False

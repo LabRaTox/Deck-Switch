@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -24,10 +24,19 @@ export function Modal({
   height?: number;
 }) {
   const { t } = useTranslation();
+  const hintergrund = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Liegt ein Dialog über einem anderen, schließt Escape nur den oberen.
+      // Die Reihenfolge der Listener hilft dabei nicht: Bis der untere dran
+      // ist, kann der obere schon verschwunden sein. Deshalb verbraucht der
+      // obere das Ereignis.
+      const alle = document.querySelectorAll(".modal-backdrop");
+      if (alle[alle.length - 1] !== hintergrund.current) return;
+      event.preventDefault();
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
@@ -39,7 +48,7 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div ref={hintergrund} className="modal-backdrop" onClick={onClose}>
       <div
         className={`modal ${className}`}
         style={{

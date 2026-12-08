@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, type Snapshot } from "../api/client";
+import { api, type FehlendesPlugin, type Snapshot } from "../api/client";
 import { SUPPORTED_LANGUAGES } from "../i18n";
 import { useStore } from "../store";
+import { FehlendePlugins } from "./FehlendePlugins";
+import { KiCard } from "./KiCard";
 import { ScreensaverCard } from "./ScreensaverCard";
 import type { AutostartStatus, SessionCapabilities } from "../types";
 import { NumberField } from "./NumberField";
@@ -25,6 +27,7 @@ export function SettingsView() {
   const paketInput = useRef<HTMLInputElement>(null);
   const [staende, setStaende] = useState<Snapshot[]>([]);
   const [laeuft, setLaeuft] = useState(false);
+  const [fehlend, setFehlend] = useState<FehlendesPlugin[]>([]);
 
   const staendeLaden = () => {
     api.snapshots().then(setStaende).catch(() => setStaende([]));
@@ -48,8 +51,9 @@ export function SettingsView() {
     if (!window.confirm(t("settings.paketConfirm"))) return;
     setLaeuft(true);
     try {
-      await api.restoreBackup(file);
+      const { fehlend: offen } = await api.restoreBackup(file);
       await load();
+      setFehlend(offen);
       staendeLaden();
       setMessage({ kind: "ok", text: t("settings.paketDone") });
     } catch (error) {
@@ -380,6 +384,11 @@ export function SettingsView() {
 
       <SessionCard />
 
+      <KiCard />
+
+      {fehlend.length > 0 && (
+        <FehlendePlugins liste={fehlend} onClose={() => setFehlend([])} />
+      )}
     </div>
   );
 }

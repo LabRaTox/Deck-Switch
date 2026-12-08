@@ -23,6 +23,7 @@ from typing import Any
 
 from fastapi import (
     Body,
+    Request,
     FastAPI,
     File,
     HTTPException,
@@ -39,12 +40,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, texte
 from . import events as ev
-from . import paths
+from . import mcp, paths
 from .config import Config, DeviceSettings, Page, Profile, Slot, TouchWallpaper
 from .plugins import installer
 from .runtime import Runtime
 from .virtualdeck import VirtualDevice
-from .services import autostart, backgrounds, backup, programs, screensaver, store
+from .services import autostart, backgrounds, backup, plugin_bedarf, programs, screensaver, store
 from .services import render as render_service
 
 log = logging.getLogger(__name__)
@@ -1016,7 +1017,10 @@ def create_app(
         stempel = time.strftime("%Y%m%d-%H%M")
         # Im Thread: Das Paket nimmt alle eigenen Bilder mit, und Packen
         # hielte sonst den Loop samt Deck an.
-        daten = await asyncio.to_thread(backup.make_archive, runtime.store)
+        plugins = plugin_bedarf.versionen(
+            plugin_bedarf.benutzt(runtime.config.model_dump(mode="json")), runtime.registry
+        )
+        daten = await asyncio.to_thread(backup.make_archive, runtime.store, plugins)
         return Response(
             daten,
             media_type="application/zip",
@@ -1039,7 +1043,14 @@ def create_app(
         except backup.BackupError as exc:
             raise HTTPException(422, str(exc)) from exc
         runtime.apply_config(config, save=False)
-        return config.model_dump(mode="json")
+        antwort = config.model_dump(mode="json")
+        bedarf = _bedarf(plugin_bedarf.benutzt(antwort), backup.paket_plugins(daten))
+        # Die GUI liest die Config aus der Antwort. Was an Plugins fehlt,
+        # steht daneben unter einem Namen, den die Config nicht kennt.
+        antwort["missing_plugins"] = await _im_hintergrund(
+            lambda: plugin_bedarf.pruefe(bedarf, runtime.registry)
+        )
+        return antwort
 
     @app.get("/api/backup/snapshots")
     async def list_snapshots() -> dict[str, Any]:
@@ -1058,8 +1069,15 @@ def create_app(
     @app.get("/api/profiles/{profile_id}/export")
     async def export_profile(profile_id: str) -> Response:
         """Ein einzelnes Profil zum Weitergeben, samt seiner Bilder."""
+        profil = runtime.config.profiles.get(profile_id)
+        plugins = plugin_bedarf.versionen(
+            plugin_bedarf.benutzt(profil.model_dump(mode="json")) if profil else set(),
+            runtime.registry,
+        )
         try:
-            daten = await asyncio.to_thread(backup.export_profile, runtime.store, profile_id)
+            daten = await asyncio.to_thread(
+                backup.export_profile, runtime.store, profile_id, plugins
+            )
         except backup.BackupError as exc:
             raise HTTPException(404, str(exc)) from exc
         name = SAFE_FILENAME.sub("-", runtime.config.profiles[profile_id].name)[:40]
@@ -1083,7 +1101,14 @@ def create_app(
         except backup.BackupError as exc:
             raise HTTPException(422, str(exc)) from exc
         runtime.apply_config(runtime.store.config, save=False)
-        return {"profile": {"id": profil.id, "name": profil.name}}
+        bedarf = _bedarf(
+            plugin_bedarf.benutzt(profil.model_dump(mode="json")), backup.paket_plugins(daten)
+        )
+        fehlend = await _im_hintergrund(lambda: plugin_bedarf.pruefe(bedarf, runtime.registry))
+        return {
+            "profile": {"id": profil.id, "name": profil.name},
+            "missing_plugins": fehlend,
+        }
 
     # ======================================================================
     # Seiten
@@ -1269,6 +1294,8 @@ def create_app(
         page_id: str, input_type: str, index: int, deck: str | None = None
     ) -> dict[str, Any]:
         """Belegung aus der GUI auslösen — zum Ausprobieren ohne Gerät."""
+        if input_type == "infobar":
+            raise HTTPException(400, texte.t("server.infobar_nimmt_nichts_an"))
         session = runtime.deck(deck)
         if page_id != session.current_page_id():
             session.navigate(page_id)
@@ -1290,6 +1317,62 @@ def create_app(
         if not session.cycle_stack(index):
             raise HTTPException(400, texte.t("server.diesem_dial_liegt_kein"))
         return {"stack_index": session.stack_index(index)}
+
+    # ======================================================================
+    # KI-Assistenten (MCP)
+    # ======================================================================
+
+    @app.post(mcp.PFAD)
+    async def mcp_post(request: Request) -> Response:
+        """JSON-RPC für KI-Assistenten, siehe ``deckswitch.mcp``.
+
+        Nur Anfrage und Antwort. Ein Ereignisstrom vom Server zum Client
+        wird nicht gebraucht, die Werkzeuge antworten sofort.
+        """
+        # Nur JSON: Ein Browser schickt text/plain ohne Rückfrage ab. Das
+        # fängt schon der Origin-Riegel, das hier ist die zweite Sperre.
+        art = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if art != "application/json":
+            return Response(status_code=415)
+        version = request.headers.get("mcp-protocol-version")
+        if version is not None and version not in mcp.PROTOKOLLE:
+            return JSONResponse(
+                mcp._fehler(None, mcp.INVALID_REQUEST, f"Unsupported protocol version: {version}"),
+                status_code=400,
+            )
+        try:
+            nachricht = json.loads(await request.body())
+        except ValueError:
+            return JSONResponse(
+                mcp._fehler(None, mcp.PARSE_ERROR, "Parse error"), status_code=400
+            )
+        if isinstance(nachricht, list):
+            if not nachricht:
+                return JSONResponse(
+                    mcp._fehler(None, mcp.INVALID_REQUEST, "Empty batch"), status_code=400
+                )
+            antworten = [a for n in nachricht if (a := await mcp.bearbeite(runtime, n))]
+            return JSONResponse(antworten) if antworten else Response(status_code=202)
+        antwort = await mcp.bearbeite(runtime, nachricht)
+        if antwort is None:
+            return Response(status_code=202)
+        if antwort.get("error", {}).get("code") == mcp.INVALID_REQUEST:
+            return JSONResponse(antwort, status_code=400)
+        return JSONResponse(antwort)
+
+    @app.api_route(mcp.PFAD, methods=["GET", "DELETE"])
+    async def mcp_sonst() -> Response:
+        # Kein Ereignisstrom und keine Sitzungen, die sich beenden ließen.
+        return Response(status_code=405, headers={"Allow": "POST"})
+
+    @app.get("/api/mcp")
+    async def mcp_info() -> dict[str, Any]:
+        """Für die Einstellungen: Adresse und was gerade freigegeben ist."""
+        return {
+            "url": f"http://127.0.0.1:{port}{mcp.PFAD}",
+            "stdio": mcp.stdio_befehl(port),
+            "actions": [f.as_dict() for f in mcp.freigaben(runtime)],
+        }
 
     # ======================================================================
     # Sitzung
@@ -1934,7 +2017,7 @@ def create_app(
         deck: str | None = None,
         entry: int | None = None,
     ) -> Response:
-        if input_type not in ("key", "dial"):
+        if input_type not in ("key", "dial", "infobar"):
             raise HTTPException(400, texte.t("server.input_type_muss_key"))
         try:
             image = await runtime.deck(deck).render_preview(
@@ -2185,20 +2268,32 @@ def _require_page(session, page_id: str) -> Page:
     return page
 
 
+def _bedarf(benutzt: set[str], laut_paket: dict[str, str]) -> dict[str, str]:
+    """``{plugin_id: mindestversion}`` aus Belegungen und Manifest.
+
+    Maßgeblich ist, was die Belegungen benutzen. Das Manifest liefert nur
+    die Version dazu; ein Plugin, das dort steht, aber nirgends belegt ist,
+    braucht niemand.
+    """
+    return {kennung: laut_paket.get(kennung, "") for kennung in benutzt}
+
+
 def _require_mapping(page: Page, input_type: str) -> dict:
-    if input_type == "key":
-        return page.keys
-    if input_type == "dial":
-        return page.dials
-    raise HTTPException(400, texte.t("server.input_type_muss_key"))
+    try:
+        return page.slots(input_type)
+    except ValueError:
+        raise HTTPException(400, texte.t("server.input_type_muss_key")) from None
 
 
 def _check_index(session, input_type: str, index: int) -> None:
-    limit = (
-        (session.device.info.key_count or 8)
-        if input_type == "key"
-        else (session.device.info.dial_count or 4)
-    )
+    # Die Infoleiste gibt es einmal. Belegen lässt sie sich auch ohne
+    # angeschlossenen Neo, damit ein Profil vorbereitet werden kann.
+    if input_type == "infobar":
+        limit = 1
+    elif input_type == "key":
+        limit = session.device.info.key_count or 8
+    else:
+        limit = session.device.info.dial_count or 4
     if not 0 <= index < limit:
         raise HTTPException(400, texte.t("server.index_liegt_ausserhalb_0", index=index, hoechster=limit - 1))
 
@@ -2234,7 +2329,7 @@ def _kopiere_profil(vorlage: Profile, name: str) -> Profile:
         kopie.id = neue_ids[alt_id]
         if kopie.parent_id:
             kopie.parent_id = neue_ids.get(kopie.parent_id, "")
-        for mapping in (kopie.keys, kopie.dials):
+        for _art, mapping in kopie.alle_belegungen():
             for slot in mapping.values():
                 _biege_seitenbezug(slot, neue_ids)
         seiten[kopie.id] = kopie
@@ -2280,7 +2375,7 @@ def _drop_plugin_slots(runtime: Runtime, plugin_id: str) -> int:
     count = 0
     for profile in runtime.config.profiles.values():
         for page in profile.pages.values():
-            for mapping in (page.keys, page.dials):
+            for _art, mapping in page.alle_belegungen():
                 for index, slot in list(mapping.items()):
                     if slot.plugin_id == plugin_id:
                         mapping.pop(index, None)
@@ -2320,7 +2415,7 @@ def _clean_slot(slot: Slot, plugin_id: str) -> int:
 def _drop_references(profile, removed: set[str]) -> None:
     """Belegungen entfernen, die auf gelöschte Seiten zeigen."""
     for page in profile.pages.values():
-        for mapping in (page.keys, page.dials):
+        for _art, mapping in page.alle_belegungen():
             for index, slot in list(mapping.items()):
                 if _points_to_removed(slot, removed):
                     mapping.pop(index, None)

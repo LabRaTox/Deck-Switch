@@ -1,7 +1,7 @@
 {
   "name": "deckswitch-gui",
   "private": true,
-  "version": "1.4.2",
+  "version": "1.4.5",
   "description": "Oberfläche von DECK//SWITCH, React-Frontend im Tauri-Fenster",
   "author": "Heiko Stuhrmann",
   "license": "MIT",
@@ -26,22 +26,22 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.3",
-    "@tauri-apps/plugin-opener": "^2.6.0",
-    "i18next": "^26.4.3",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "react-i18next": "^17.0.16",
-    "zustand": "^5.0.15"
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "i18next": "^27.2.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.2",
-    "@types/node": "^24.19.2",
-    "@types/react": "^19.3.0",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "oxlint": "^1.87.0",
-    "typescript": "~6.0.2",
-    "vite": "^8.3.4"
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.2"
   }
 }

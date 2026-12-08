@@ -265,7 +265,7 @@ Herkunft der Anfrage und nicht der Inhalt.
 | **GUI** | Tauri + Vite/React, mit dem WebView des Systems |
 | **Audio** | PipeWire über `wpctl`/`pactl`, Pegelanzeige über `parec`, Soundboard über `pw-play` |
 | **Eingaben** | virtuelle Tastatur über `/dev/uinput` mit `evdev`, Belegung über libxkbcommon (`xkbcommon`) |
-| **Desktop** | D-Bus über `dbus-next` für MPRIS, Tray und KWin. Globale Kurzbefehle und Bildschirmfotos über KDE, sonst über `xdg-desktop-portal` |
+| **Desktop** | D-Bus über `dbus-fast` für MPRIS, Tray und KWin. Globale Kurzbefehle und Bildschirmfotos über KDE, sonst über `xdg-desktop-portal` |
 | **Overlay** | `zwlr_layer_shell_v1` über layer-shell-qt, unter X11 und XWayland über Fenster-Hinweise |
 | **Installation** | [`uv`](https://github.com/astral-sh/uv) für die Python-Umgebung und die Pakete von Plugins |
 | **Icons** | [Tabler Icons](https://tabler.io/icons) (MIT), eingebunden als ganz normales Iconset-Plugin |

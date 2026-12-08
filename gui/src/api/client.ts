@@ -704,7 +704,9 @@ export const api = {
 
   backupUrl: () => `${API_BASE}/api/backup`,
 
-  restoreBackup: async (file: File): Promise<Config> => {
+  restoreBackup: async (
+    file: File,
+  ): Promise<{ config: Config; fehlend: FehlendesPlugin[] }> => {
     const body = new FormData();
     body.append("file", file);
     const response = await fetch(`${API_BASE}/api/backup/restore`, {
@@ -712,7 +714,10 @@ export const api = {
       body,
     });
     if (!response.ok) throw new Error(await fehlertext(response));
-    return (await response.json()) as Config;
+    const { missing_plugins: fehlend = [], ...config } = (await response.json()) as Config & {
+      missing_plugins?: FehlendesPlugin[];
+    };
+    return { config: config as Config, fehlend };
   },
 
   snapshots: () =>
@@ -725,10 +730,15 @@ export const api = {
       method: "POST",
     }),
 
+  /** Adresse für KI-Assistenten und was sie gerade auslösen dürfen. */
+  mcpInfo: () => request<McpInfo>("/api/mcp"),
+
   profileExportUrl: (profileId: string) =>
     `${API_BASE}/api/profiles/${profileId}/export`,
 
-  importProfile: async (file: File): Promise<{ id: string; name: string }> => {
+  importProfile: async (
+    file: File,
+  ): Promise<{ profil: { id: string; name: string }; fehlend: FehlendesPlugin[] }> => {
     const body = new FormData();
     body.append("file", file);
     const response = await fetch(`${API_BASE}/api/profiles/import`, {
@@ -736,10 +746,50 @@ export const api = {
       body,
     });
     if (!response.ok) throw new Error(await fehlertext(response));
-    const daten = (await response.json()) as { profile: { id: string; name: string } };
-    return daten.profile;
+    const daten = (await response.json()) as {
+      profile: { id: string; name: string };
+      missing_plugins?: FehlendesPlugin[];
+    };
+    return { profil: daten.profile, fehlend: daten.missing_plugins ?? [] };
   },
 };
+
+/** Eine Belegung, die für KI-Assistenten freigegeben ist. */
+export interface McpAktion {
+  id: string;
+  name: string;
+  description: string;
+  deck: string;
+  profile: string;
+  page: string;
+  input: "key" | "dial";
+  on_current_page: boolean;
+}
+
+export interface McpInfo {
+  url: string;
+  /** Befehl für Clients, die einen Prozess starten. */
+  stdio: string;
+  actions: McpAktion[];
+}
+
+/**
+ * Ein Plugin, das ein eingespieltes Profil benutzt, das hier aber fehlt,
+ * zu alt oder abgeschaltet ist.
+ */
+export interface FehlendesPlugin {
+  id: string;
+  name: string;
+  /** Leer, wenn das Paket keine Mindestversion nennt. */
+  needed_version: string;
+  installed_version: string;
+  status: "missing" | "outdated" | "disabled";
+  /** Was der Store passend anbietet, sonst null. */
+  store: { version: string; name: string } | null;
+  /** Warum der Store nichts Passendes liefert, sofern er etwas dazu sagt. */
+  store_error: string | null;
+  builtin?: boolean;
+}
 
 /** Ein automatisch abgelegter Stand der Konfiguration. */
 export interface Snapshot {

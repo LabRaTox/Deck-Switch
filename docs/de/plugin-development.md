@@ -149,6 +149,13 @@ und `settings_schema` diese Felder:
   Eintrag in den `options` eines Feldes kann `requires` tragen, die GUI
   markiert dann nur diesen Eintrag.
 
+`inputs` sagt, wohin eine Aktion darf. Neben `"key"` und `"dial"` gibt es
+`"infobar"` für die Leiste des Stream Deck Neo. Die ist 248 × 58 Pixel groß
+und lässt sich nicht drücken, gedacht ist sie für Anzeigen. Wer sie anbietet,
+bekommt im `render` ein `ctx.input_type == "infobar"` und `ctx.size` mit den
+Maßen der Leiste. Ohne eigenes Bild setzt die App Symbol und Text
+nebeneinander statt untereinander.
+
 ### plugin.py
 
 ```python
@@ -244,7 +251,7 @@ GUI dort auch nichts an.
 Dieselbe Aktion kann mehrfach belegt sein, zum Beispiel eine Taste je
 Ausgabegerät. Der `ctx` sagt, welche Belegung gerade dran ist:
 
-* `ctx.index`, `ctx.input_type` (`"key"`/`"dial"`), `ctx.page_id`,
+* `ctx.index`, `ctx.input_type` (`"key"`, `"dial"` oder `"infobar"`), `ctx.page_id`,
   `ctx.profile_id`
 * `ctx.key` ist ein fester Name für die Belegung (Seite, Eingabeart,
   Index), etwa als `owner` für das Soundboard

@@ -141,9 +141,10 @@ class SystemPlugin(ActionPlugin):
         show_bar = reading.fraction is not None and ctx.setting("show_bar", True)
 
         width, height = ctx.size
-        if ctx.input_type == "dial":
-            # Ein Segment kann auf einem virtuellen Deck halb so hoch sein
-            # wie der Streifen des Geräts — feste Abstände tragen da nicht.
+        if ctx.input_type != "key":
+            # Segment oder Neo-Leiste. Ein Segment kann auf einem virtuellen
+            # Deck halb so hoch sein wie der Streifen des Geräts — feste
+            # Abstände tragen da nicht.
             box = render.bar_box(ctx.size)
         else:
             box = (10, height - 12, width - 10, height - 6)

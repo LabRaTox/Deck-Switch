@@ -649,8 +649,8 @@ async def _bus_names() -> set[str] | None:
     fertigen *und* die aktivierbaren Namen. Getrennte ``NameHasOwner``-Rufe
     je Fähigkeit wären vier Rundreisen statt einer.
     """
-    from dbus_next import BusType, Message, MessageType
-    from dbus_next.aio import MessageBus
+    from dbus_fast import BusType, Message, MessageType
+    from dbus_fast.aio import MessageBus
 
     bus = None
     try:

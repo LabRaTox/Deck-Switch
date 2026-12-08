@@ -6,7 +6,9 @@ dynamic = ["version"]
 description = "Eigene Stream-Deck-Steuerungssoftware für Linux"
 requires-python = ">=3.11"
 dependencies = [
-    "streamdeck>=0.9.5",
+    # Ab 0.10.0 kennt die Bibliothek Stream Deck Studio, + XL und den
+    # Mini in der Discord-Ausgabe.
+    "streamdeck>=0.10.0",
     "pillow>=10.0",
     "cairosvg>=2.7",
     "fastapi>=0.110",
@@ -19,7 +21,7 @@ dependencies = [
     "uvicorn[standard]>=0.27",
     "pydantic>=2.6",
     "simpleobsws>=1.4",
-    "dbus-next>=0.2.3",
+    "dbus-fast>=5.2",
     # Tastenkombinationen und Text: virtuelle Tastatur über /dev/uinput …
     "evdev>=1.7",
     # … und die Zuordnung Zeichen → Taste aus der aktiven Belegung.

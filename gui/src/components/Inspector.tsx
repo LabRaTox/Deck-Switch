@@ -77,7 +77,7 @@ export function Inspector() {
         <div className="panel-head">
           <h2>{t("inspector.title")}</h2>
           <span className="badge">
-            {t(selection.inputType === "key" ? "inspector.badgeKey" : "inspector.badgeDial", {
+            {t(badgeKey(selection.inputType), {
               number: selection.index + 1,
             })}
           </span>
@@ -153,7 +153,7 @@ export function Inspector() {
       <div className="panel-head">
         <h2>{t("inspector.title")}</h2>
         <span className="badge">
-          {t(inputType === "key" ? "inspector.badgeKey" : "inspector.badgeDial", {
+          {t(badgeKey(inputType), {
             number: selection.index + 1,
           })}
         </span>
@@ -216,6 +216,9 @@ export function Inspector() {
         )}
 
         {/* ---------------- Tasten- bzw. Dial-Logik ---------------- */}
+        {/* Die Infoleiste zeigt nur an. Drücken, Halten oder Drehen gibt es
+            dort nicht, also auch keine Zweige dafür. */}
+        {inputType !== "infobar" && (
         <section className="inspector-section">
           <h3>{t(isDial ? "inspector.dialLogic" : "inspector.keyLogic")}</h3>
           <p className="hint">
@@ -336,6 +339,7 @@ export function Inspector() {
             </>
           )}
         </section>
+        )}
 
         {/* ---------------- Multi-Aktion ---------------- */}
         {isMulti && branch === "press" && (
@@ -498,6 +502,22 @@ export function Inspector() {
               }
             />
           </section>
+        )}
+
+        {/* ---------------- KI-Assistenten ---------------- */}
+        {/* Freigegeben wird die Belegung selbst, nicht ein Zweig und nicht
+            ein Eintrag im Dial-Stapel. Die Infoleiste löst nichts aus. */}
+        {inputType !== "infobar" && branch === "press" && position === 0 && (
+          <KiFreigabe
+            key={`${pageId}|${inputType}|${selection.index}`}
+            ai={slot.ai ?? null}
+            onChange={(ai) =>
+              void updateSlot((draft) => {
+                draft.ai = ai;
+                return draft;
+              })
+            }
+          />
         )}
       </div>
 
@@ -832,6 +852,13 @@ function StackSection({
   );
 }
 
+/** Der Text am Abzeichen oben: „Taste 3“, „Dial 2“ oder „Infoleiste“. */
+function badgeKey(inputType: InputType): string {
+  if (inputType === "key") return "inspector.badgeKey";
+  if (inputType === "dial") return "inspector.badgeDial";
+  return "inspector.badgeInfobar";
+}
+
 function stateIcon(action: ActionDescriptor, stateId: string): string | null {
   return action.states.find((s) => s.id === stateId)?.default_icon ?? null;
 }
@@ -845,3 +872,57 @@ function iconPreviewUrl(icon: IconRef): string {
 }
 
 export type { Branch, Step };
+
+/**
+ * Freigabe einer Belegung für KI-Assistenten.
+ *
+ * Der Text wird erst beim Verlassen des Feldes gespeichert. Jeder Tastendruck
+ * wäre sonst ein Speichern der Config und ein neu geholtes Kachelbild, obwohl
+ * die Beschreibung am Bild nichts ändert. Wer die Freigabe abwählt und wieder
+ * anwählt, bekommt seinen Text zurück, solange die Belegung gewählt bleibt.
+ */
+function KiFreigabe({
+  ai,
+  onChange,
+}: {
+  ai: { description: string } | null;
+  onChange: (ai: { description: string } | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(ai?.description ?? "");
+
+  const speichern = () => {
+    if (ai && text !== ai.description) onChange({ description: text });
+  };
+
+  return (
+    <section className="inspector-section">
+      <h3>{t("inspector.ai")}</h3>
+      <div className="field">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={Boolean(ai)}
+            onChange={(event) => onChange(event.target.checked ? { description: text } : null)}
+          />
+          <span>{t("inspector.aiRelease")}</span>
+        </label>
+        <small className="help">{t("inspector.aiHint")}</small>
+      </div>
+      {ai && (
+        <div className="field">
+          <label htmlFor="ai-description">{t("inspector.aiDescription")}</label>
+          <textarea
+            id="ai-description"
+            rows={3}
+            maxLength={500}
+            value={text}
+            placeholder={t("inspector.aiPlaceholder")}
+            onChange={(event) => setText(event.target.value)}
+            onBlur={speichern}
+          />
+        </div>
+      )}
+    </section>
+  );
+}

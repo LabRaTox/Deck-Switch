@@ -28,8 +28,8 @@ import asyncio
 import contextlib
 import logging
 
-from dbus_next import BusType, Message, MessageType
-from dbus_next.aio import MessageBus
+from dbus_fast import BusType, Message, MessageType
+from dbus_fast.aio import MessageBus
 
 from .. import events as ev
 from .input import NAMED_KEYS, parse_combo

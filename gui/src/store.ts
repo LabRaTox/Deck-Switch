@@ -319,6 +319,18 @@ export function seitenEcho(pageId: string): string {
 }
 
 /**
+ * Die Belegungen einer Eingabeart auf einer Seite. Die Infoleiste fehlt in
+ * Configs aus älteren Fassungen. Nur wer schreiben will (``anlegen``), legt
+ * sie an: Lesen läuft auch in Selektoren, und die dürfen nichts ändern.
+ */
+function belegungen(page: Page, inputType: InputType, anlegen = false): Record<string, Slot> {
+  if (inputType === "key") return page.keys;
+  if (inputType === "dial") return page.dials;
+  if (anlegen) page.infobar ??= {};
+  return page.infobar ?? {};
+}
+
+/**
  * Kann diese Belegung auf dieser Eingabeart liegen?
  *
  * Kennt die GUI die Aktion nicht, etwa weil das Plugin inzwischen
@@ -592,6 +604,7 @@ export const useStore = create<StoreState>((set, get) => ({
     for (const [inputType, slots] of [
       ["key", page.keys],
       ["dial", page.dials],
+      ["infobar", page.infobar ?? {}],
     ] as const) {
       for (const [index, slot] of Object.entries(slots)) {
         if (!JSON.stringify(slot).includes(nadel)) continue;
@@ -633,8 +646,7 @@ export const useStore = create<StoreState>((set, get) => ({
     if (!selection) return null;
     const page = get().currentPage();
     if (!page) return null;
-    const mapping = selection.inputType === "key" ? page.keys : page.dials;
-    return mapping[String(selection.index)] ?? null;
+    return belegungen(page, selection.inputType)[String(selection.index)] ?? null;
   },
 
   setSlot: async (inputType, index, slot) => {
@@ -648,7 +660,7 @@ export const useStore = create<StoreState>((set, get) => ({
     if (!page) return false;
     const pageId = page.id;
 
-    const mapping = inputType === "key" ? page.keys : page.dials;
+    const mapping = belegungen(page, inputType, true);
     if (slot) mapping[String(index)] = slot;
     else delete mapping[String(index)];
     geaendert();

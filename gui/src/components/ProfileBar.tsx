@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api } from "../api/client";
+import { api, type FehlendesPlugin } from "../api/client";
 import { useStore } from "../store";
 import type { ProfileInfo, ProgramInfo } from "../types";
+import { FehlendePlugins } from "./FehlendePlugins";
 import { Modal } from "./Modal";
 import { UiIcon } from "./UiIcon";
 
@@ -93,6 +94,7 @@ function ProfileVerwaltung({
   } | null>(null);
   const [fehler, setFehler] = useState("");
   const [hinweis, setHinweis] = useState("");
+  const [fehlend, setFehlend] = useState<FehlendesPlugin[]>([]);
   const datei = useRef<HTMLInputElement>(null);
   const [neuerName, setNeuerName] = useState("");
   const [kopieVon, setKopieVon] = useState("");
@@ -205,7 +207,8 @@ function ProfileVerwaltung({
             if (!gewaehltDatei) return;
             void fuehreAus(async () => {
               const neu = await api.importProfile(gewaehltDatei);
-              setHinweis(t("profiles.importDone", { name: neu.name }));
+              setHinweis(t("profiles.importDone", { name: neu.profil.name }));
+              setFehlend(neu.fehlend);
             });
           }}
         />
@@ -235,6 +238,9 @@ function ProfileVerwaltung({
           {t("profiles.add")}
         </button>
       </div>
+      {fehlend.length > 0 && (
+        <FehlendePlugins liste={fehlend} onClose={() => setFehlend([])} />
+      )}
     </Modal>
   );
 }

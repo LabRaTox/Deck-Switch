@@ -222,10 +222,7 @@
         "de": "Zeigt CPU, RAM, GPU, Temperaturen oder Netzdurchsatz, auf einem Dial mit Balken.",
         "en": "Shows CPU, RAM, GPU, temperatures or network throughput, with a bar on a dial."
       },
-      "inputs": [
-        "dial",
-        "key"
-      ],
+      "inputs": ["dial", "key", "infobar"],
       "default_icon": "activity",
       "settings_schema": [
         {

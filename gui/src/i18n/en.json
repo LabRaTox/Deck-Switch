@@ -83,7 +83,10 @@
     "pasteEmpty": "The clipboard is empty.",
     "pasteWrongInput": "The copied action cannot be placed on {{input}}.",
     "aKey": "a key",
-    "aDial": "a dial"
+    "aDial": "a dial",
+    "infobar": "Info bar",
+    "infobarHint": "Without an action it shows the page and the time. The touch keys beside it flip through the pages.",
+    "anInfobar": "the info bar"
   },
   "inspector": {
     "title": "Properties",
@@ -156,7 +159,13 @@
     "remove_right": "Remove turn right",
     "unavailable": "Has no effect in this session: {{reason}}",
     "badgeKey": "Key {{number}}",
-    "badgeDial": "Dial {{number}}"
+    "badgeDial": "Dial {{number}}",
+    "badgeInfobar": "Info bar",
+    "ai": "AI assistants",
+    "aiRelease": "Release for AI assistants",
+    "aiHint": "A connected assistant (such as Claude) may then trigger this. It can't see anything else on the deck.",
+    "aiDescription": "What is it for?",
+    "aiPlaceholder": "e.g. Mutes the microphone in Discord"
   },
   "icons": {
     "title": "Choose icon",
@@ -702,5 +711,32 @@
     "export": "Export",
     "import": "Import profile",
     "importDone": "Profile “{{name}}” imported"
+  },
+  "fehlend": {
+    "titel": "Missing plugins",
+    "einleitung": "The imported profile uses plugins that are missing here or don't fit. Keys using them stay empty until that's sorted.",
+    "fehlt": "Not installed",
+    "fehltVersion": "Not installed, needs {{version}} or newer",
+    "zuAlt": "{{installiert}} is installed, {{noetig}} is needed",
+    "abgeschaltet": "Installed but disabled",
+    "installieren": "Install {{version}}",
+    "aktualisieren": "Update to {{version}}",
+    "einschalten": "Enable",
+    "laeuft": "Working …",
+    "erledigt": "Done",
+    "eingebaut": "Ships with a newer DECK//SWITCH.",
+    "nichtImStore": "Not found in the store.",
+    "alle": "Install {{count}} plugin",
+    "alle_other": "Install all {{count}}"
+  },
+  "ki": {
+    "title": "AI assistants (MCP)",
+    "intro": "Through MCP an AI assistant can trigger keys you released for it in the inspector. Nothing more. Access is only reachable from this computer.",
+    "http": "Claude Code and other clients using HTTP",
+    "stdio": "Clients that launch a command",
+    "released": "{{count}} key released",
+    "released_other": "{{count}} keys released",
+    "none": "None yet. Any key or dial can be released in the inspector.",
+    "noDescription": "no description"
   }
 }

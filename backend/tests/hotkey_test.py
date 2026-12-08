@@ -25,8 +25,8 @@ _wache.sichere_umgebung()
 import asyncio
 import sys
 
-from dbus_next import BusType, Message, MessageType
-from dbus_next.aio import MessageBus
+from dbus_fast import BusType, Message, MessageType
+from dbus_fast.aio import MessageBus
 
 from deckswitch.runtime import Runtime
 from deckswitch.services import shortcuts as sc

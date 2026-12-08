@@ -1,6 +1,10 @@
 /** Datenmodell des Backends, 1:1 gespiegelt (siehe backend/streamdeck_app/config.py). */
 
-export type InputType = "key" | "dial";
+/**
+ * Wo eine Belegung sitzt. ``infobar`` ist die Leiste des Stream Deck Neo:
+ * Sie zeigt nur an und nimmt keine Eingaben an.
+ */
+export type InputType = "key" | "dial" | "infobar";
 
 /** Ein Text im Manifest ist entweder ein String oder ein Locale-Mapping. */
 export type LocalizedText = string | Record<string, string>;
@@ -78,6 +82,8 @@ export interface Slot {
   toggled: boolean;
   /** Weitere Belegungen desselben Dials — Eintrag 2..n eines Stacks. */
   stack: Slot[];
+  /** Für KI-Assistenten freigegeben. Fehlt oder null: nicht freigegeben. */
+  ai?: { description: string } | null;
 }
 
 export interface TouchWallpaper {
@@ -96,6 +102,8 @@ export interface Page {
   order: number;
   keys: Record<string, Slot>;
   dials: Record<string, Slot>;
+  /** Die Infoleiste des Neo. Fehlt bei Configs aus älteren Fassungen. */
+  infobar?: Record<string, Slot>;
   /** Hintergrundbild des Touchstrips — je Seite ein eigenes. */
   touch_wallpaper: TouchWallpaper;
 }
@@ -426,6 +434,9 @@ export interface DeviceInfo {
   has_displays: boolean;
   has_dials: boolean;
   has_touchscreen: boolean;
+  /** Größe der Infoleiste, [0, 0] ohne Leiste. Fehlt bei älteren Backends. */
+  screen_size?: [number, number];
+  has_infobar?: boolean;
   error: string | null;
   dimmed?: boolean;
 }

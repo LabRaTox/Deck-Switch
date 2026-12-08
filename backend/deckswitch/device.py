@@ -57,6 +57,10 @@ class DeviceInfo:
     key_columns: int = 4
     #: Hat das Gerät überhaupt Displays? Das Pedal hat keine.
     has_displays: bool = True
+    #: Die Infoleiste des Neo über den Tasten. (0, 0) bei allen anderen.
+    screen_size: tuple[int, int] = (0, 0)
+    #: Touch-Tasten neben der Infoleiste. Der Neo hat zwei, links und rechts.
+    touch_key_count: int = 0
     error: str | None = None
 
     @property
@@ -66,6 +70,10 @@ class DeviceInfo:
     @property
     def has_touchscreen(self) -> bool:
         return self.touchscreen_size[0] > 0 and self.dial_count > 0
+
+    @property
+    def has_infobar(self) -> bool:
+        return self.screen_size[0] > 0 and self.screen_size[1] > 0
 
     @property
     def segment_size(self) -> tuple[int, int]:
@@ -89,6 +97,9 @@ class DeviceInfo:
             "has_displays": self.has_displays,
             "has_dials": self.has_dials,
             "has_touchscreen": self.has_touchscreen,
+            "screen_size": list(self.screen_size),
+            "has_infobar": self.has_infobar,
+            "touch_key_count": self.touch_key_count,
             "error": texte.aktuell(self.error),
         }
 
@@ -106,6 +117,8 @@ class StreamDeckDevice:
 
         # Von der Runtime gesetzt. Werden aus dem Reader-Thread gerufen.
         self.on_key: Callable[[int, bool], None] | None = None
+        #: Touch-Tasten neben der Infoleiste, gezählt ab 0.
+        self.on_touch_key: Callable[[int, bool], None] | None = None
         self.on_dial_rotate: Callable[[int, int], None] | None = None
         self.on_dial_push: Callable[[int, bool], None] | None = None
         self.on_touch: Callable[[str, dict], None] | None = None
@@ -170,7 +183,9 @@ class StreamDeckDevice:
                 ),
                 key_rows=rows,
                 key_columns=columns,
-                has_displays=bool(_safe(deck.is_visual)),
+                has_displays=_ist_sichtbar(deck),
+                screen_size=_bildschirm(deck),
+                touch_key_count=int(getattr(deck, "TOUCH_KEY_COUNT", 0) or 0),
             )
             self._wire_callbacks(deck)
             log.info(
@@ -216,6 +231,13 @@ class StreamDeckDevice:
             deck.set_touchscreen_callback(self._touch_callback)
 
     def _key_callback(self, _deck, key: int, pressed: bool) -> None:
+        # Die Bibliothek zählt die Touch-Tasten des Neo hinter den normalen
+        # Tasten weiter. Als Taste 8 und 9 landeten sie sonst auf Plätzen,
+        # die es im Raster nicht gibt.
+        if key >= self.info.key_count and self.info.touch_key_count:
+            if self.on_touch_key is not None:
+                self.on_touch_key(key - self.info.key_count, pressed)
+            return
         if self.on_key is not None:
             self.on_key(key, pressed)
 
@@ -254,7 +276,7 @@ class StreamDeckDevice:
     def prepare_key_image(self, image: Image.Image) -> Any:
         """Wandelt ein Bild ins Format des Geräts. Darf in einem Thread laufen."""
         deck = self.deck
-        if deck is None:
+        if deck is None or not self.info.has_displays:
             return None
         try:
             return PILHelper.to_native_key_format(deck, _flatten(image))
@@ -288,7 +310,9 @@ class StreamDeckDevice:
     def prepare_touchscreen_image(self, image: Image.Image) -> Any:
         """Wie :meth:`prepare_key_image`, für den Touchstrip."""
         deck = self.deck
-        if deck is None or not hasattr(deck, "set_touchscreen_image"):
+        # Der Studio hat Dials, aber keinen Touchstrip. Die Bibliothek bietet
+        # die Methode trotzdem an, sie tut dort nur nichts.
+        if deck is None or not self.info.has_touchscreen:
             return None
         try:
             return PILHelper.to_native_touchscreen_format(deck, _flatten(image))
@@ -311,6 +335,49 @@ class StreamDeckDevice:
         except Exception as exc:
             self._gesendet.pop(("streifen", x, y, width, height), None)
             log.warning("Touchstrip-Bild fehlgeschlagen: %s", exc)
+
+    def prepare_screen_image(self, image: Image.Image) -> Any:
+        """Wie :meth:`prepare_key_image`, für die Infoleiste des Neo."""
+        deck = self.deck
+        if deck is None or not self.info.has_infobar:
+            return None
+        try:
+            return PILHelper.to_native_screen_format(deck, _flatten(image))
+        except Exception as exc:
+            log.warning("Bild der Infoleiste nicht umwandelbar: %s", exc)
+            return None
+
+    def write_screen_image(self, native: Any) -> None:
+        deck = self.deck
+        if deck is None or native is None:
+            return
+        if self._schon_da(("leiste",), native):
+            return
+        try:
+            deck.set_screen_image(native)
+        except (TransportError, OSError) as exc:
+            self._handle_transport_error(exc)
+        except Exception as exc:
+            self._gesendet.pop(("leiste",), None)
+            log.warning("Bild der Infoleiste fehlgeschlagen: %s", exc)
+
+    def set_screen_image(self, image: Image.Image) -> None:
+        self.write_screen_image(self.prepare_screen_image(image))
+
+    def set_touch_key_color(self, index: int, rgb: tuple[int, int, int]) -> None:
+        """Färbt eine Touch-Taste des Neo. Schwarz schaltet sie aus."""
+        deck = self.deck
+        if deck is None or not 0 <= index < self.info.touch_key_count:
+            return
+        if self._schon_da(("touchfarbe", index), bytes(rgb)):
+            return
+        try:
+            deck.set_key_color(self.info.key_count + index, *rgb)
+        except (TransportError, OSError) as exc:
+            self._handle_transport_error(exc)
+        except Exception as exc:
+            self._gesendet.pop(("touchfarbe", index), None)
+            log.warning("Farbe der Touch-Taste %s fehlgeschlagen: %s", index, exc)
 
     def _schon_da(self, stelle: tuple, native: Any) -> bool:
         """Steht genau dieses Bild schon dort? Merkt es sich sonst.
@@ -403,6 +470,33 @@ def _layout(deck) -> tuple[int, int]:
         pass
     count = max(1, deck.key_count())
     return 1, count
+
+
+def _bildschirm(deck) -> tuple[int, int]:
+    """Größe der Infoleiste. Nur der Neo hat eine.
+
+    Die Basisklasse der Bibliothek kennt die Methode für alle Modelle, tut
+    aber bei den meisten nichts. Maßgeblich ist deshalb die gemeldete Größe.
+    """
+    try:
+        breite = int(getattr(deck, "SCREEN_PIXEL_WIDTH", 0) or 0)
+        hoehe = int(getattr(deck, "SCREEN_PIXEL_HEIGHT", 0) or 0)
+    except (TypeError, ValueError):
+        return (0, 0)
+    if breite <= 0 or hoehe <= 0:
+        return (0, 0)
+    return (breite, hoehe)
+
+
+def _ist_sichtbar(deck) -> bool:
+    """Hat das Gerät Tastendisplays? Das Pedal hat keine.
+
+    Nicht über :func:`_safe`: Das liefert Text, und ``bool("False")`` ist wahr.
+    """
+    try:
+        return bool(deck.is_visual())
+    except Exception:
+        return True
 
 
 def _safe(getter) -> str:

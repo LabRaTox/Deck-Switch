@@ -209,6 +209,37 @@ tragen `"type": "screensaver"` oder `"type": "wallpaper"` im Manifest, erben
 von `CanvasPlugin` und bekommen nur eine Leinwand. Wie das Ergebnis auf
 Tasten und Segmente verteilt wird, macht die App.
 
+## KI-Assistenten (MCP)
+
+Ein KI-Assistent wie Claude kann Tasten auslösen, wenn du sie dafür
+freigibst. Im Inspector steht dazu unten *Für KI-Assistenten freigeben*.
+Schreib in das Feld darunter, wofür die Taste da ist, etwa „Schaltet das
+Mikrofon in Discord stumm“. Der Assistent sieht nur diese Beschreibung, die
+Beschriftung und den Namen der Aktion, sonst nichts vom Deck. Freigeben
+lassen sich Tasten und Dials. Ein Dial wird dann gedrückt, nicht gedreht.
+
+Ausgelöst wird wie mit einem kurzen Druck. Das Deck bleibt dabei auf der
+Seite, die es gerade zeigt, auch wenn die Taste auf einer anderen liegt.
+Erreichbar sind die Profile, die gerade auf einem Deck liegen. Ein
+importiertes Profil bringt keine Freigaben mit, die setzt nur, wer am
+Rechner sitzt.
+
+Angebunden wird über das Model Context Protocol. Die Adresse steht in den
+Einstellungen unter *KI-Assistenten (MCP)*, normalerweise
+`http://127.0.0.1:8770/mcp`. Für Claude Code reicht
+
+```sh
+claude mcp add --transport http deckswitch http://127.0.0.1:8770/mcp
+```
+
+Clients, die lieber einen Befehl starten, bekommen `deckswitch --mcp-stdio`.
+Bei einer Installation aus dem Quellcode nennt die Einstellungsseite den
+vollständigen Befehl mit dem Python der venv. Der Befehl reicht nur weiter,
+das Backend muss laufen.
+
+Der Zugang hängt am selben Port wie die Oberfläche und ist wie sie nur auf
+diesem Rechner erreichbar. Anfragen aus einer fremden Webseite weist er ab.
+
 ## Symbol in der Leiste
 
 Läuft das Backend, erscheint ein Symbol im Systemabschnitt der Leiste. Es

@@ -258,7 +258,7 @@ the origin of the request and not the content.
 | **GUI** | Tauri + Vite/React, using the system WebView |
 | **Audio** | PipeWire via `wpctl`/`pactl`, level meter via `parec`, soundboard via `pw-play` |
 | **Input** | virtual keyboard via `/dev/uinput` with `evdev`, layout via libxkbcommon (`xkbcommon`) |
-| **Desktop** | D-Bus via `dbus-next` for MPRIS, tray and KWin. Global shortcuts and screenshots via KDE, otherwise via `xdg-desktop-portal` |
+| **Desktop** | D-Bus via `dbus-fast` for MPRIS, tray and KWin. Global shortcuts and screenshots via KDE, otherwise via `xdg-desktop-portal` |
 | **Overlay** | `zwlr_layer_shell_v1` via layer-shell-qt, window hints on X11 and XWayland |
 | **Installation** | [`uv`](https://github.com/astral-sh/uv) for the Python environment and the packages of plugins |
 | **Icons** | [Tabler Icons](https://tabler.io/icons) (MIT), wired in as an ordinary icon set plugin |

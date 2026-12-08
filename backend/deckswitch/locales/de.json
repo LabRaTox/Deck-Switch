@@ -198,7 +198,8 @@
   "server.icon_nicht_gefunden": "Icon nicht gefunden",
   "server.import_fehlgeschlagen": "Import fehlgeschlagen: {exc}",
   "server.index_liegt_ausserhalb_0": "Index {index} liegt außerhalb von 0..{hoechster}",
-  "server.input_type_muss_key": "input_type muss 'key' oder 'dial' sein",
+  "server.infobar_nimmt_nichts_an": "Die Infoleiste zeigt nur an, auslösen lässt sie sich nicht.",
+  "server.input_type_muss_key": "input_type muss 'key', 'dial' oder 'infobar' sein",
   "server.kein_bild_dieser_stelle": "Kein Bild an dieser Stelle",
   "server.kein_bildschirmschoner_eingestellt": "Kein Bildschirmschoner eingestellt",
   "server.kein_deck_overlay": "Kein Deck mit Overlay",
@@ -287,5 +288,12 @@
   "tray.geraet_neu_verbinden": "Gerät neu verbinden",
   "tray.kein_geraet_verbunden": "Kein Gerät verbunden",
   "tray.oberflaeche_oeffnen": "Oberfläche öffnen",
-  "tray.verbunden": "{geraet} verbunden"
+  "tray.verbunden": "{geraet} verbunden",
+  "plugin_bedarf.braucht_neuere_app": "Der Store hat Fassung {version}, die verlangt aber eine neuere DECK//SWITCH.",
+  "plugin_bedarf.store_zu_alt": "Der Store hat nur Fassung {version}, das Profil braucht {mindestens} oder neuer.",
+  "mcp.id_fehlt": "Es fehlt die id einer Aktion aus list_actions.",
+  "mcp.nicht_freigegeben": "Keine freigegebene Aktion mit der id {id}. list_actions zeigt, was es gibt.",
+  "mcp.nicht_ausgeloest": "„{name}“ ließ sich nicht auslösen. Ist das Plugin geladen?",
+  "mcp.ausgeloest": "„{name}“ ausgelöst.",
+  "mcp.dienst_aus": "DECK//SWITCH läuft nicht. Erst den Dienst starten."
 }

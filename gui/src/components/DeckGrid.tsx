@@ -106,6 +106,7 @@ export function DeckGrid() {
       style={
         {
           "--spalten": columns,
+          "--dials": Math.max(1, dialCount),
           "--kachel": `${tileSize}px`,
           "--kachel-min": `${tileMin}px`,
         } as CSSProperties
@@ -120,8 +121,24 @@ export function DeckGrid() {
         </div>
       </section>
 
-      {/* Dials und Touchstrip gibt es nur beim Plus — bei allen anderen
-          Modellen entfällt der ganze Abschnitt, statt leer dazustehen. */}
+      {/* Die Infoleiste des Neo sitzt unter den Tasten, links und rechts
+          davon die Touch-Tasten zum Blättern. Belegen lässt sich nur die
+          Leiste selbst. */}
+      {device?.has_infobar && (
+        <section className="deck-section infobar">
+          <h3>{t("grid.infobar")}</h3>
+          <div className="infobar-row">
+            <span className="touch-key" aria-hidden="true">‹</span>
+            <SlotTile inputType="infobar" index={0} />
+            <span className="touch-key" aria-hidden="true">›</span>
+          </div>
+          <p className="hint">{t("grid.infobarHint")}</p>
+        </section>
+      )}
+
+      {/* Dials gibt es beim Plus, beim + XL und beim Studio. Bei allen
+          anderen Modellen entfällt der ganze Abschnitt, statt leer
+          dazustehen. */}
       {dialCount > 0 && (
         <section className="deck-section dials">
           <h3>{t("grid.dials")}</h3>
@@ -230,7 +247,9 @@ function SlotTile({
       hint: !clipboard
         ? t("grid.pasteEmpty")
         : t("grid.pasteWrongInput", {
-            input: t(inputType === "key" ? "grid.aKey" : "grid.aDial"),
+            input: t(
+              inputType === "key" ? "grid.aKey" : inputType === "dial" ? "grid.aDial" : "grid.anInfobar",
+            ),
           }),
       onSelect: () => void pasteSlot(here),
     },
@@ -298,6 +317,7 @@ function SlotTile({
 
       {slot && (
         <div className="tile-actions">
+          {inputType !== "infobar" && (
           <button
             type="button"
             title={t("grid.test")}
@@ -310,6 +330,7 @@ function SlotTile({
           >
             ▶
           </button>
+          )}
           <button
             type="button"
             title={t("grid.clear")}
@@ -323,7 +344,7 @@ function SlotTile({
         </div>
       )}
 
-      <span className="tile-index">{index + 1}</span>
+      {inputType !== "infobar" && <span className="tile-index">{index + 1}</span>}
 
       {menuAt && (
         <ContextMenu

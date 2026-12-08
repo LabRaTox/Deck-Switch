@@ -198,7 +198,7 @@ def wecker_restzeit():
 
 def fremde_player():
     print("\n== Signale eines fremden Medienspielers ändern Spotify nicht ==")
-    from dbus_next import Message, MessageType, Variant
+    from dbus_fast import Message, MessageType, Variant
 
     mpris = nachbar(lade(SOURCES / "spotify", name="pruef_spotify_regress"), "mpris")
     player = mpris.MprisPlayer("spotify")

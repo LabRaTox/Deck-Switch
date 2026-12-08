@@ -1021,7 +1021,9 @@ input[type="checkbox"] {
 
 .dial-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* So viele Spalten, wie das Gerät Dials hat: vier beim Plus, sechs beim
+     + XL, zwei beim Studio. */
+  grid-template-columns: repeat(var(--dials, 4), 1fr);
   width: 100%;
   gap: 1px;
   padding: 6px;
@@ -1032,7 +1034,7 @@ input[type="checkbox"] {
 
 .dial-knobs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--dials, 4), 1fr);
   width: 100%;
   margin-top: 12px;
   justify-items: center;
@@ -1085,6 +1087,39 @@ input[type="checkbox"] {
 .tile.dial {
   aspect-ratio: 2 / 1;
   border-radius: 4px;
+}
+
+/* Die Neo-Leiste: 248 × 58 auf dem Gerät. */
+.tile.infobar {
+  aspect-ratio: 248 / 58;
+  border-radius: 4px;
+}
+
+.deck-section.infobar {
+  align-self: stretch;
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  gap: 8px;
+}
+
+.infobar-row {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 320px) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.touch-key {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  color: var(--text-dim, #9ca3af);
+  font-size: 16px;
+  user-select: none;
 }
 
 .tile:hover::after {
@@ -1304,7 +1339,8 @@ input[type="checkbox"] {
   gap: 4px;
 }
 
-.field > label {
+.field > label,
+.field > .field-label {
   font-size: 12px;
   color: var(--text-dim);
 }
@@ -3746,4 +3782,69 @@ input[type="checkbox"] {
 .ablegefeld.ueber {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* Plugins, die ein eingespieltes Profil braucht */
+.fehlend-liste {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fehlend-liste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.fehlend-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fehlend-text .hint {
+  margin: 0;
+}
+.fehlend-grund {
+  font-size: 12px;
+  color: var(--warn, #f59e0b);
+}
+.fehlend-ok {
+  font-size: 13px;
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+/* KI-Assistenten in den Einstellungen */
+.ki-befehl {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  user-select: all;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ki-liste {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ki-liste li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ki-liste .hint {
+  margin: 0;
 }

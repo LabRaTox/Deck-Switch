@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.4.5 · 8 December 2026
+
+### New
+
+- **Stream Deck Neo**: the info bar can be assigned in the editor and shows
+  page and time by default. The two touch keys page back and forward and
+  only light up when there is a page in that direction
+- **AI assistants (MCP)**: keys and dials can be released for an AI
+  assistant such as Claude, with a description of what they do. The
+  assistant can list and trigger exactly those, nothing else. Reachable at
+  `http://127.0.0.1:8770/mcp` or through `deckswitch --mcp-stdio`
+- Importing a profile or restoring a backup lists plugins that are missing,
+  too old or disabled, and installs fitting versions from the store with
+  one click. Exported profiles now name the plugins they use
+- Stream Deck Studio, Stream Deck + XL and the Mini Discord edition are
+  recognised (python-elgato-streamdeck 0.10)
+
+### Changed
+
+- D-Bus now goes through dbus-fast instead of the unmaintained dbus-next,
+  which no longer works with Python 3.15. Plugins that still import
+  `dbus_next` keep working
+- The dial row adapts to the number of dials instead of assuming four
+- All libraries updated
+
+### Fixed
+
+- The Stream Deck Pedal no longer gets images sent to it
+
 ## 1.4.2 · 8 November 2026
 
 ### New

@@ -63,9 +63,10 @@ export function PageProperties() {
 
       <VirtualDeckSection />
 
-      {/* Ein Overlay hat keinen durchgehenden Touchstrip — dort wäre
-          ein Streifenbild eine Einstellung ohne Wirkung. */}
-      {deck?.kind === "hardware" && (
+      {/* Ein Overlay hat keinen durchgehenden Touchstrip, und auch nicht
+          jedes Gerät hat einen (Neo, Studio, XL). Dort wäre ein
+          Streifenbild eine Einstellung ohne Wirkung. */}
+      {deck?.kind === "hardware" && deck.has_touchscreen && (
         <>
         <h3 className="section-title">{t("wallpaper.title")}</h3>
 

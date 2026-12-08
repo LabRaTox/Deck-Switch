@@ -321,7 +321,7 @@ class Laufzeit:
 
 async def smart():
     dienst = SP.SmartProfileService(Laufzeit())
-    with mock.patch("dbus_next.aio.MessageBus", FalscherBus):
+    with mock.patch("dbus_fast.aio.MessageBus", FalscherBus):
         for _ in range(3):
             await dienst.neu_bewerten()
     check("nicht verfügbar", not dienst.verfuegbar, dienst.grund)

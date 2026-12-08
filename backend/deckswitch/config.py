@@ -167,6 +167,18 @@ class Step(BaseModel):
     enabled: bool = True
 
 
+class AiAccess(BaseModel):
+    """Freigabe einer Belegung für KI-Assistenten.
+
+    Ein Assistent, der über MCP angebunden ist, sieht nur Belegungen mit
+    dieser Freigabe und kann nur sie auslösen. Die Beschreibung sagt ihm,
+    wofür die Taste da ist; ohne sie hätte er nur Plugin- und Aktionsnamen,
+    und „Hotkey“ verrät nicht, ob damit das Mikrofon stumm geht.
+    """
+
+    description: str = Field(default="", max_length=500)
+
+
 class Slot(BaseModel):
     """Eine belegte Taste bzw. ein belegter Dial."""
 
@@ -227,6 +239,10 @@ class Slot(BaseModel):
     #: den Dial; welcher Eintrag gerade oben liegt, führt die Runtime.
     stack: list["Slot"] = Field(default_factory=list)
 
+    #: Für KI-Assistenten freigegeben. ``None`` heißt: nicht freigegeben.
+    #: Gilt nur für die Belegung selbst, nicht für ihre Zweige.
+    ai: AiAccess | None = None
+
 
 class TouchWallpaper(BaseModel):
     """Hintergrundbild des Touchstrips — je Seite eines.
@@ -267,8 +283,24 @@ class Page(BaseModel):
     keys: dict[int, Slot] = Field(default_factory=dict)
     #: Index (0..3) → Belegung des Dials inkl. seines Touchstrip-Segments.
     dials: dict[int, Slot] = Field(default_factory=dict)
+    #: Die Infoleiste des Neo, nur Index 0. Leer zeigt sie Seite und Uhrzeit.
+    infobar: dict[int, Slot] = Field(default_factory=dict)
     #: Hintergrundbild des Touchstrips — je Seite ein eigenes.
     touch_wallpaper: TouchWallpaper = Field(default_factory=TouchWallpaper)
+
+    def slots(self, input_type: str) -> dict[int, Slot]:
+        """Die Belegungen einer Eingabeart. Unbekannte Arten werfen."""
+        if input_type == "key":
+            return self.keys
+        if input_type == "dial":
+            return self.dials
+        if input_type == "infobar":
+            return self.infobar
+        raise ValueError(f"Unbekannte Eingabeart: {input_type}")
+
+    def alle_belegungen(self) -> list[tuple[str, dict[int, Slot]]]:
+        """Jede Eingabeart mit ihren Belegungen, für Durchläufe über alles."""
+        return [("key", self.keys), ("dial", self.dials), ("infobar", self.infobar)]
 
 
 class Profile(BaseModel):

@@ -198,7 +198,8 @@
   "server.icon_nicht_gefunden": "Icon not found",
   "server.import_fehlgeschlagen": "Import failed: {exc}",
   "server.index_liegt_ausserhalb_0": "Index {index} is outside 0..{hoechster}",
-  "server.input_type_muss_key": "input_type must be 'key' or 'dial'",
+  "server.infobar_nimmt_nichts_an": "The info bar only displays, it cannot be triggered.",
+  "server.input_type_muss_key": "input_type must be 'key', 'dial' or 'infobar'",
   "server.kein_bild_dieser_stelle": "No image at this position",
   "server.kein_bildschirmschoner_eingestellt": "No screensaver set",
   "server.kein_deck_overlay": "No deck with an overlay",
@@ -287,5 +288,12 @@
   "tray.geraet_neu_verbinden": "Reconnect device",
   "tray.kein_geraet_verbunden": "No device connected",
   "tray.oberflaeche_oeffnen": "Open interface",
-  "tray.verbunden": "{geraet} connected"
+  "tray.verbunden": "{geraet} connected",
+  "plugin_bedarf.braucht_neuere_app": "The store has version {version}, but it needs a newer DECK//SWITCH.",
+  "plugin_bedarf.store_zu_alt": "The store only has version {version}, the profile needs {mindestens} or newer.",
+  "mcp.id_fehlt": "Missing the id of an action from list_actions.",
+  "mcp.nicht_freigegeben": "No released action with id {id}. list_actions shows what is available.",
+  "mcp.nicht_ausgeloest": "“{name}” could not be triggered. Is the plugin loaded?",
+  "mcp.ausgeloest": "Triggered “{name}”.",
+  "mcp.dienst_aus": "DECK//SWITCH is not running. Start the service first."
 }

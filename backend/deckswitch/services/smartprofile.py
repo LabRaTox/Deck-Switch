@@ -106,8 +106,8 @@ class SmartProfileService:
         return any(profil.auto_apps for profil in self.runtime.config.profiles.values())
 
     async def _starte(self) -> None:
-        from dbus_next.aio import MessageBus
-        from dbus_next.service import ServiceInterface, method
+        from dbus_fast.aio import MessageBus
+        from dbus_fast.service import ServiceInterface, method
 
         self._trenne()
         dienst = self
@@ -163,7 +163,7 @@ class SmartProfileService:
     # -- KWin --------------------------------------------------------------
 
     async def _kwin(self, methode: str, signatur: str, *argumente: Any) -> Any:
-        from dbus_next import Message, MessageType
+        from dbus_fast import Message, MessageType
 
         antwort = await asyncio.wait_for(
             self._bus.call(
@@ -178,7 +178,7 @@ class SmartProfileService:
         return antwort.body[0] if antwort.body else 0
 
     async def _kwin_script(self, nummer: int, methode: str) -> None:
-        from dbus_next import Message
+        from dbus_fast import Message
 
         await asyncio.wait_for(
             self._bus.call(

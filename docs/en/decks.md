@@ -29,6 +29,13 @@ point inside the copy instead of back into the original.
 profile* reads such a file back in. An imported profile is always added and
 never replaces an existing one.
 
+An exported profile lists the plugins it uses, with their versions. If one
+of them is missing, too old or disabled when you import it, the app shows a
+list. Whatever the store has in a fitting version can be installed or
+updated right there, and a disabled plugin can be enabled. The same happens
+when you restore a backup. Older packages without that list still work,
+they just lack the minimum version.
+
 The last profile cannot be deleted, because a deck without a profile would
 have no page and nothing to show. Deleting a profile that a deck is showing
 moves that deck to another one.
@@ -84,7 +91,18 @@ assumption. A Stream Deck XL shows 8 × 4 keys, a Mini 3 × 2, and without
 dials the touch strip area disappears entirely.
 
 Development and device testing happened on a **Stream Deck +**. The other
-models are tested against faked device reports, never on real hardware.
+models are tested against faked device reports, never on real hardware:
+Original, Mini (including the Discord edition), Neo, XL, Pedal, Studio and
+Stream Deck + XL. The Studio has two dials without a touch strip, the + XL
+has six dials under one continuous strip.
+
+The **Neo** has a small info bar (248 × 58 pixels) below its eight keys,
+with a touch key on either side. The touch keys go one page back and
+forward and only light up when there is a page in that direction. By
+default the info bar shows the page and the time. The editor shows it below
+the keys, and it can be assigned like a key, though only with actions that
+display something: volume, system monitor, page number and whatever plugins
+offer for it. It cannot be pressed.
 
 ---
 

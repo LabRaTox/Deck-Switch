@@ -92,10 +92,7 @@
         "de": "Zeigt die aktuelle Seitennummer an.",
         "en": "Shows the current page number."
       },
-      "inputs": [
-        "key",
-        "dial"
-      ],
+      "inputs": ["key", "dial", "infobar"],
       "default_icon": "file-description",
       "settings_schema": [
         {

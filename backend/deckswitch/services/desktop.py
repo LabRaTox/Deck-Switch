@@ -30,8 +30,8 @@ import time
 from concurrent.futures import TimeoutError as FuturesTimeout
 from pathlib import Path
 
-from dbus_next import BusType, Message, MessageType
-from dbus_next.aio import MessageBus
+from dbus_fast import BusType, Message, MessageType
+from dbus_fast.aio import MessageBus
 from .. import texte
 
 log = logging.getLogger(__name__)
