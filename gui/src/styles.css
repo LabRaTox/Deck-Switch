@@ -1986,6 +1986,8 @@ input[type="checkbox"] {
 .detail-text {
   color: var(--text-dim);
   line-height: 1.55;
+  /* Absätze und Schritte aus dem Manifest bleiben erhalten. */
+  white-space: pre-line;
   margin: 0 0 16px;
 }
 
