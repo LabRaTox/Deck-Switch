@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 · 27 December 2026
 
 ### New
 
@@ -9,7 +9,8 @@
   both for the one-line installation and for the Arch package. If the new
   version does not start, the one-line installation goes back to the old
   one. The search can be switched off in the settings. A git checkout is
-  only told about new versions, never changed
+  only told about new versions, never changed. This starts working with the
+  release after this one: 1.5.0 itself is installed the usual way
 - **Discover**: the plugin page opens with a start page. The newest plugin
   stands large on top, rows below show new, popular, recently updated and
   top rated ones with a picture each, and the categories are one click away.
