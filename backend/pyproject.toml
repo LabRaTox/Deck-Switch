@@ -44,7 +44,7 @@ include = ["deckswitch*"]
 # Dateien, die keine Python-Module sind, nimmt setuptools nur mit, wenn sie
 # hier stehen: die Sprachdateien und die Seite für Netz-Decks.
 [tool.setuptools.package-data]
-deckswitch = ["locales/*.json", "web/*.html"]
+deckswitch = ["locales/*.json", "web/*.html", "scripts/*.sh"]
 
 [tool.setuptools.dynamic]
 version = { attr = "deckswitch.__version__" }

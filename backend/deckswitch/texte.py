@@ -61,6 +61,11 @@ class Text(str):
         neu.werte = dict(werte or {})
         return neu
 
+    def __getnewargs__(self) -> tuple[str, str, dict]:
+        # Fürs Kopieren, etwa durch ``dataclasses.asdict``: Ohne das riefe
+        # Python ``__new__`` nur mit dem Inhalt auf.
+        return str(self), self.code, self.werte
+
 
 def _vorgabe() -> str:
     return VORGABE

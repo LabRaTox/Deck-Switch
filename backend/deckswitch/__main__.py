@@ -165,7 +165,7 @@ async def _start_tray(runtime: Runtime, url: str, stopping: asyncio.Event):
     Läuft die Sitzung ohne passende Leiste (oder gar ohne Sitzung), bleibt
     das folgenlos — das Backend arbeitet unverändert weiter.
     """
-    from .events import EVT_DEVICE_STATE
+    from .events import EVT_DEVICE_STATE, EVT_UPDATE
     from .tray import SystemTray
 
     def reconnect() -> None:
@@ -205,6 +205,9 @@ async def _start_tray(runtime: Runtime, url: str, stopping: asyncio.Event):
                 event = await queue.get()
                 if event.type == EVT_DEVICE_STATE:
                     refresh()
+                elif event.type == EVT_UPDATE:
+                    offered = event.data.get("available") or {}
+                    tray.offer_update(offered.get("version", ""))
 
     return tray, asyncio.create_task(follow(), name="tray")
 

@@ -7,6 +7,7 @@ import { KATEGORIEN, TYPEN, type PluginTyp } from "../lib/pluginSchubladen";
 import { useStore } from "../store";
 import type { PluginCategory, PluginInfo, StorePlugin,
   StoreUpdate } from "../types";
+import { DiscoverView } from "./DiscoverView";
 import { Modal } from "./Modal";
 import { PfadText } from "./PfadText";
 import { PluginDetail } from "./PluginDetail";
@@ -97,7 +98,8 @@ export function PluginsView() {
   const reloadPlugins = useStore((s) => s.reloadPlugins);
   const [installOpen, setInstallOpen] = useState(false);
   const [einreichenOpen, setEinreichenOpen] = useState(false);
-  const [typ, setTyp] = useState<PluginTyp>("action");
+  /** Der gewählte Reiter. Am Anfang steht die Startseite des Stores. */
+  const [typ, setTyp] = useState<PluginTyp | "discover">("discover");
   /**
    * Der Katalog des Stores. `null`, solange er nicht da ist — der Store kann
    * aus sein oder nicht erreichbar, und die eigenen Plugins stehen trotzdem.
@@ -321,262 +323,308 @@ export function PluginsView() {
 
   const gezeigt =
     detail?.art === "installiert" ? plugins.find((p) => p.id === detail.id) : null;
-  if (gezeigt) {
-    return (
-      <div className="page-view">
-        <PluginDetail
-          plugin={gezeigt}
-          storeEintrag={katalog?.find((s) => s.slug === gezeigt.id) ?? null}
-          onBack={() => setDetail(null)}
-          onAutor={zeigeAutor}
-        />
-      </div>
-    );
-  }
+  const einzeln = gezeigt ? (
+    <PluginDetail
+      plugin={gezeigt}
+      storeEintrag={katalog?.find((s) => s.slug === gezeigt.id) ?? null}
+      onBack={() => setDetail(null)}
+      onAutor={zeigeAutor}
+    />
+  ) : detail?.art === "store" ? (
+    <StoreDetail
+      slug={detail.id}
+      bekannt={katalog?.find((s) => s.slug === detail.id) ?? null}
+      laeuft={laeuft === detail.id}
+      onInstallieren={(eintrag) => void installiere(eintrag)}
+      onBack={() => setDetail(null)}
+      onAutor={zeigeAutor}
+    />
+  ) : null;
 
-  if (detail?.art === "store") {
-    return (
-      <div className="page-view">
-        <StoreDetail
-          slug={detail.id}
-          bekannt={katalog?.find((s) => s.slug === detail.id) ?? null}
-          laeuft={laeuft === detail.id}
-          onInstallieren={(eintrag) => void installiere(eintrag)}
-          onBack={() => setDetail(null)}
-          onAutor={zeigeAutor}
-        />
+  const werkzeuge = (
+    <div className="plugin-werkzeuge">
+      <input
+        type="search"
+        value={suche}
+        placeholder={t("plugins.search")}
+        aria-label={t("plugins.search")}
+        onChange={(event) => setSuche(event.target.value)}
+      />
+      {autor && (
+        <button
+          type="button"
+          className="autor-chip"
+          title={t("plugins.authorFilterClear")}
+          onClick={() => setAutor("")}
+        >
+          {t("plugins.authorOnly", { author: autor })}
+          <span aria-hidden="true"> ✕</span>
+        </button>
+      )}
+      {(typ !== "discover" || nadel || autor) && (
+        <select
+          value={sortierung}
+          aria-label={t("plugins.sortBy")}
+          onChange={(event) => setSortierung(event.target.value as Sortierung)}
+        >
+          {SORTIERUNGEN.map((s) => (
+            <option key={s} value={s}>
+              {t(`plugins.sort.${s}`)}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+
+  const listeVon = (liste: Eintrag[]) =>
+    liste.length === 0 ? (
+      <p className="empty-note">
+        {t(nadel || autor ? "plugins.noMatch" : "plugins.emptyCategory")}
+      </p>
+    ) : (
+      <div className="plugin-list">
+        {liste.map((eintrag) =>
+          eintrag.art === "installiert" ? (
+            <PluginCard
+              key={kennungVon(eintrag)}
+              plugin={eintrag.plugin}
+              // Steht dieselbe Kennung auch im Store, und zwar mit einer
+              // anderen Fassung, gehört das an die Karte: Sonst erfährt
+              // niemand von einer neuen Fassung, der nicht sucht.
+              imStore={katalog?.find((s) => s.slug === eintrag.plugin.id) ?? null}
+              update={updates.find((u) => u.slug === eintrag.plugin.id) ?? null}
+              laeuft={laeuft === eintrag.plugin.id}
+              onAktualisieren={(s) => void installiere(s)}
+              onOeffnen={() => setDetail({ art: "installiert", id: eintrag.plugin.id })}
+            />
+          ) : (
+            <StoreKarte
+              key={kennungVon(eintrag)}
+              plugin={eintrag.plugin}
+              laeuft={laeuft === eintrag.plugin.slug}
+              onInstallieren={() => void installiere(eintrag.plugin)}
+              onOeffnen={() => setDetail({ art: "store", id: eintrag.plugin.slug })}
+            />
+          ),
+        )}
       </div>
     );
-  }
 
   return (
-    <div className="page-view">
-      <div className="page-head">
-        <h2>{t("plugins.title")}</h2>
-        <div className="row">
-          <StoreAnmeldung />
-          <button type="button" className="btn" onClick={() => setEinreichenOpen(true)}>
-            {t("store.submitTitle")}
-          </button>
-          {/* Ohne Rückfrage: Der Knopf sieht nur nach, was sich auf der
-              Platte getan hat, und fasst nur Geändertes an. Laufende
-              Plugins behalten ihre Verbindungen. Früher riss er alles ab —
-              dafür brauchte es die Warnung, und niemand wollte ihn mehr
-              anfassen. */}
-          <button
-            type="button"
-            className="btn"
-            title={t("plugins.reloadHint")}
-            disabled={laeuft === "__nachsehen"}
-            onClick={() => void seheNach()}
-          >
-            {laeuft === "__nachsehen" ? t("plugins.checking") : t("plugins.reload")}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => setInstallOpen(true)}
-          >
-            {t("plugins.install")}
-          </button>
-        </div>
-      </div>
-
-      {updates.length > 0 && (
-        <div className="update-balken">
-          <span>
-            {t("store.updatesAvailable", { count: updates.length })}
-            {": "}
-            {updates.map((u) => `${u.name} ${u.installed} → ${u.available}`).join(", ")}
-          </span>
-          {updates.some((u) => !u.usable) && (
-            <span className="hint">{t("store.updateNeedsNewerApp")}</span>
-          )}
-          <button
-            type="button"
-            className="btn primary small"
-            disabled={alleLaufen || !updates.some((u) => u.usable)}
-            onClick={() => void aktualisiereAlle()}
-          >
-            {alleLaufen ? t("store.installing") : t("store.updateAll")}
-          </button>
-        </div>
-      )}
-
-      <StoreHinweis />
-      {storeFehler && <p className="error-note">{storeFehler}</p>}
-      {meldung && <p className="hint">{meldung}</p>}
-
-      {/* Oben die Art, links das Thema — wie im Elgato-Marketplace, nur
-          ohne Aufklappmenü: Bei zwei Dutzend Kategorien sieht man so auf
-          einen Blick, was es überhaupt gibt. */}
-      <div className="plugin-tabs" role="tablist">
-        {TYPEN.map((eintrag) => {
-          const zahl = treffer.filter((e) => artVon(e) === eintrag).length;
-          return (
-            <button
-              key={eintrag}
-              type="button"
-              role="tab"
-              aria-selected={typ === eintrag}
-              className={typ === eintrag ? "plugin-tab aktiv" : "plugin-tab"}
-              onClick={() => {
-                setTyp(eintrag);
-                // Beim Wechsel der Art alle Themen zeigen: Die vorher
-                // gewählte Kategorie ist hier womöglich gar nicht belegt,
-                // und eine leere Liste ohne erkennbaren Grund verwirrt.
-                setFilter("alle");
-              }}
-            >
-              {t(`plugins.types.${eintrag}`)}
-              <span className="plugin-tab-zahl">{zahl}</span>
+    <>
+      {einzeln && <div className="page-view">{einzeln}</div>}
+      {/* Die Liste bleibt unter der Detailseite stehen, nur unsichtbar. So
+          führt „Zurück“ an dieselbe Stelle, auch in den Reihen der
+          Startseite. */}
+      <div className="page-view" hidden={einzeln !== null}>
+        <div className="page-head">
+          <h2>{t("plugins.title")}</h2>
+          <div className="row">
+            <StoreAnmeldung />
+            <button type="button" className="btn" onClick={() => setEinreichenOpen(true)}>
+              {t("store.submitTitle")}
             </button>
-          );
-        })}
-      </div>
+            {/* Ohne Rückfrage: Der Knopf sieht nur nach, was sich auf der
+                Platte getan hat, und fasst nur Geändertes an. Laufende
+                Plugins behalten ihre Verbindungen. Früher riss er alles ab —
+                dafür brauchte es die Warnung, und niemand wollte ihn mehr
+                anfassen. */}
+            <button
+              type="button"
+              className="btn"
+              title={t("plugins.reloadHint")}
+              disabled={laeuft === "__nachsehen"}
+              onClick={() => void seheNach()}
+            >
+              {laeuft === "__nachsehen" ? t("plugins.checking") : t("plugins.reload")}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => setInstallOpen(true)}
+            >
+              {t("plugins.install")}
+            </button>
+          </div>
+        </div>
 
-      <div className="plugin-layout">
-        <nav className="plugin-kategorien" aria-label={t("plugins.title")}>
+        {updates.length > 0 && (
+          <div className="update-balken">
+            <span>
+              {t("store.updatesAvailable")}
+              {": "}
+              {updates
+                .map((u) => `${localized(u.name_i18n, i18n.language) || u.name} ${u.installed} → ${u.available}`).join(", ")}
+            </span>
+            {updates.some((u) => !u.usable) && (
+              <span className="hint">{t("store.updateNeedsNewerApp")}</span>
+            )}
+            <button
+              type="button"
+              className="btn primary small"
+              disabled={alleLaufen || !updates.some((u) => u.usable)}
+              onClick={() => void aktualisiereAlle()}
+            >
+              {alleLaufen ? t("store.installing") : t("store.updateAll")}
+            </button>
+          </div>
+        )}
+
+        <StoreHinweis />
+        {storeFehler && <p className="error-note">{storeFehler}</p>}
+        {meldung && <p className="hint">{meldung}</p>}
+
+        {/* Oben die Art, links das Thema — wie im Elgato-Marketplace, nur
+            ohne Aufklappmenü: Bei zwei Dutzend Kategorien sieht man so auf
+            einen Blick, was es überhaupt gibt. */}
+        <div className="plugin-tabs" role="tablist">
           <button
             type="button"
-            className={filter === "alle" ? "kategorie aktiv" : "kategorie"}
-            onClick={() => setFilter("alle")}
+            role="tab"
+            aria-selected={typ === "discover"}
+            className={typ === "discover" ? "plugin-tab aktiv" : "plugin-tab"}
+            onClick={() => setTyp("discover")}
           >
-            {t("plugins.categories.all")}
-            <span className="kategorie-zahl">{vomTyp.length}</span>
+            {t("discover.tab")}
           </button>
-          <button
-            type="button"
-            disabled={installierte === 0}
-            className={
-              filter === "installiert"
-                ? "kategorie aktiv"
-                : installierte === 0
-                  ? "kategorie leer"
-                  : "kategorie"
-            }
-            onClick={() => setFilter("installiert")}
-          >
-            {t("plugins.categories.installed")}
-            <span className="kategorie-zahl">{installierte}</span>
-          </button>
-          {/* Bewusst *alle* Kategorien, auch die leeren: Die Liste ist
-              dieselbe wie im Elgato-Marketplace, und wer dort sucht, soll
-              hier dieselben Schubladen finden. Leere sind gedämpft und
-              nicht anklickbar — sie zeigen, was es geben *kann*, führen
-              aber nicht auf eine leere Seite. */}
-          {KATEGORIEN.map((k) => {
-            const zahl = anzahl.get(k) ?? 0;
+          {TYPEN.map((eintrag) => {
+            const zahl = treffer.filter((e) => artVon(e) === eintrag).length;
             return (
               <button
-                key={k}
+                key={eintrag}
                 type="button"
-                disabled={zahl === 0}
-                className={
-                  filter === k
-                    ? "kategorie aktiv"
-                    : zahl === 0
-                      ? "kategorie leer"
-                      : "kategorie"
-                }
-                onClick={() => setFilter(k)}
+                role="tab"
+                aria-selected={typ === eintrag}
+                className={typ === eintrag ? "plugin-tab aktiv" : "plugin-tab"}
+                onClick={() => {
+                  setTyp(eintrag);
+                  // Beim Wechsel der Art alle Themen zeigen: Die vorher
+                  // gewählte Kategorie ist hier womöglich gar nicht belegt,
+                  // und eine leere Liste ohne erkennbaren Grund verwirrt.
+                  setFilter("alle");
+                }}
               >
-                {t(`plugins.categories.${k}`)}
-                <span className="kategorie-zahl">{zahl}</span>
+                {t(`plugins.types.${eintrag}`)}
+                <span className="plugin-tab-zahl">{zahl}</span>
               </button>
             );
           })}
-        </nav>
+        </div>
 
-        <div className="plugin-inhalt">
-          {/* Ohne die Existenzprüfung stünde bei einem neuen Typ der rohe
-              Schlüssel in der Oberfläche — genau das ist beim Einbau der
-              Reiter passiert („plugins.iconsetsHint"). */}
-          {typ !== "action" && i18n.exists(`plugins.${typ}sHint`) && (
-            <p className="hint">
-              <PfadText text={t(`plugins.${typ}sHint`)} />
-            </p>
-          )}
-
-          <div className="plugin-werkzeuge">
-            <input
-              type="search"
-              value={suche}
-              placeholder={t("plugins.search")}
-              aria-label={t("plugins.search")}
-              onChange={(event) => setSuche(event.target.value)}
-            />
-            {autor && (
+        {typ === "discover" ? (
+          <>
+            {werkzeuge}
+            {/* Gesucht wird hier über alle Arten hinweg. */}
+            {nadel || autor ? (
+              listeVon([...treffer].sort(vergleicheEintraege(sortierung, katalog, i18n.language)))
+            ) : (
+              <DiscoverView
+                catalog={katalog}
+                installed={new Set(plugins.map((p) => p.id))}
+                updates={new Set(updates.map((u) => u.slug))}
+                categories={KATEGORIEN.filter((k) =>
+                  eintraege.some((e) => artVon(e) === "action" && kategorieVon(e) === k),
+                )}
+                busy={laeuft}
+                onCategory={(k) => {
+                  setTyp("action");
+                  setFilter(k as PluginCategory);
+                }}
+                onInstall={(plugin) => void installiere(plugin)}
+                onOpen={(slug) =>
+                  setDetail({
+                    art: plugins.some((p) => p.id === slug) ? "installiert" : "store",
+                    id: slug,
+                  })
+                }
+              />
+            )}
+          </>
+        ) : (
+          <div className="plugin-layout">
+            <nav className="plugin-kategorien" aria-label={t("plugins.title")}>
               <button
                 type="button"
-                className="autor-chip"
-                title={t("plugins.authorFilterClear")}
-                onClick={() => setAutor("")}
+                className={filter === "alle" ? "kategorie aktiv" : "kategorie"}
+                onClick={() => setFilter("alle")}
               >
-                {t("plugins.authorOnly", { author: autor })}
-                <span aria-hidden="true"> ✕</span>
+                {t("plugins.categories.all")}
+                <span className="kategorie-zahl">{vomTyp.length}</span>
               </button>
-            )}
-            <select
-              value={sortierung}
-              aria-label={t("plugins.sortBy")}
-              onChange={(event) => setSortierung(event.target.value as Sortierung)}
-            >
-              {SORTIERUNGEN.map((s) => (
-                <option key={s} value={s}>
-                  {t(`plugins.sort.${s}`)}
-                </option>
-              ))}
-            </select>
-          </div>
+              <button
+                type="button"
+                disabled={installierte === 0}
+                className={
+                  filter === "installiert"
+                    ? "kategorie aktiv"
+                    : installierte === 0
+                      ? "kategorie leer"
+                      : "kategorie"
+                }
+                onClick={() => setFilter("installiert")}
+              >
+                {t("plugins.categories.installed")}
+                <span className="kategorie-zahl">{installierte}</span>
+              </button>
+              {/* Bewusst *alle* Kategorien, auch die leeren: Die Liste ist
+                  dieselbe wie im Elgato-Marketplace, und wer dort sucht, soll
+                  hier dieselben Schubladen finden. Leere sind gedämpft und
+                  nicht anklickbar — sie zeigen, was es geben *kann*, führen
+                  aber nicht auf eine leere Seite. */}
+              {KATEGORIEN.map((k) => {
+                const zahl = anzahl.get(k) ?? 0;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    disabled={zahl === 0}
+                    className={
+                      filter === k
+                        ? "kategorie aktiv"
+                        : zahl === 0
+                          ? "kategorie leer"
+                          : "kategorie"
+                    }
+                    onClick={() => setFilter(k)}
+                  >
+                    {t(`plugins.categories.${k}`)}
+                    <span className="kategorie-zahl">{zahl}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-          {sichtbar.length === 0 ? (
-            <p className="empty-note">
-              {t(nadel || autor ? "plugins.noMatch" : "plugins.emptyCategory")}
-            </p>
-          ) : (
-            <div className="plugin-list">
-              {sichtbar.map((eintrag) =>
-                eintrag.art === "installiert" ? (
-                  <PluginCard
-                    key={kennungVon(eintrag)}
-                    plugin={eintrag.plugin}
-                    // Steht dieselbe Kennung auch im Store, und zwar mit einer
-                    // anderen Fassung, gehört das an die Karte: Sonst erfährt
-                    // niemand von einer neuen Fassung, der nicht sucht.
-                    imStore={katalog?.find((s) => s.slug === eintrag.plugin.id) ?? null}
-                    update={updates.find((u) => u.slug === eintrag.plugin.id) ?? null}
-                    laeuft={laeuft === eintrag.plugin.id}
-                    onAktualisieren={(s) => void installiere(s)}
-                    onOeffnen={() => setDetail({ art: "installiert", id: eintrag.plugin.id })}
-                  />
-                ) : (
-                  <StoreKarte
-                    key={kennungVon(eintrag)}
-                    plugin={eintrag.plugin}
-                    laeuft={laeuft === eintrag.plugin.slug}
-                    onInstallieren={() => void installiere(eintrag.plugin)}
-                    onOeffnen={() => setDetail({ art: "store", id: eintrag.plugin.slug })}
-                  />
-                ),
+            <div className="plugin-inhalt">
+              {/* Ohne die Existenzprüfung stünde bei einem neuen Typ der rohe
+                  Schlüssel in der Oberfläche — genau das ist beim Einbau der
+                  Reiter passiert („plugins.iconsetsHint"). */}
+              {typ !== "action" && i18n.exists(`plugins.${typ}sHint`) && (
+                <p className="hint">
+                  <PfadText text={t(`plugins.${typ}sHint`)} />
+                </p>
               )}
+
+              {werkzeuge}
+
+              {listeVon(sichtbar)}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {einreichenOpen && <StoreEinreichen onClose={() => setEinreichenOpen(false)} />}
+
+        {installOpen && (
+          <Modal
+            title={t("plugins.install")}
+            width={560}
+            onClose={() => setInstallOpen(false)}
+          >
+            <PluginInstaller onInstalled={() => setInstallOpen(false)} />
+          </Modal>
+        )}
       </div>
-
-      {einreichenOpen && <StoreEinreichen onClose={() => setEinreichenOpen(false)} />}
-
-      {installOpen && (
-        <Modal
-          title={t("plugins.install")}
-          width={560}
-          onClose={() => setInstallOpen(false)}
-        >
-          <PluginInstaller onInstalled={() => setInstallOpen(false)} />
-        </Modal>
-      )}
-    </div>
+    </>
   );
 }
 

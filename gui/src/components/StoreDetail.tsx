@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { abhaengigkeitenText } from "../lib/abhaengigkeiten";
+import { imagesFor } from "../lib/images";
 import type { StorePlugin } from "../types";
 import { Bewertung } from "./Bewertung";
 import { type Angaben, DetailAngaben } from "./DetailAngaben";
@@ -79,7 +80,11 @@ export function StoreDetail({
   }
 
   const neueste = plugin.latest;
-  const bilder = neueste.screenshot_urls ?? [];
+  const bilder = imagesFor(
+    i18n.language,
+    neueste.screenshot_urls,
+    neueste.screenshot_urls_i18n,
+  );
   const fassungen = plugin.versions ?? [];
 
   const angaben: Angaben = {
@@ -144,7 +149,7 @@ export function StoreDetail({
             <div className="detail-bilder">
               <img
                 className="detail-bild-gross"
-                src={api.storeScreenshotUrl(plugin.slug, neueste.version, grosses)}
+                src={api.storeScreenshotUrl(plugin.slug, neueste.version, grosses, i18n.language)}
                 alt=""
               />
               {bilder.length > 1 && (
@@ -157,7 +162,7 @@ export function StoreDetail({
                       onClick={() => setGrosses(i)}
                     >
                       <img
-                        src={api.storeScreenshotUrl(plugin.slug, neueste.version, i)}
+                        src={api.storeScreenshotUrl(plugin.slug, neueste.version, i, i18n.language)}
                         alt=""
                       />
                     </button>

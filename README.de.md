@@ -91,8 +91,9 @@ Wie man eins baut: [Eigene Plugins schreiben](docs/de/plugin-development.md).
 
 **Jede Distribution**, mit einem Befehl. Er holt `uv`, falls es fehlt,
 installiert das neueste Release und fragt einmal nach dem Passwort, für
-Systempakete, die udev-Regel und die Gruppe `input`. Noch einmal ausgeführt
-aktualisiert er, die Einstellungen bleiben.
+Systempakete, die udev-Regel und die Gruppe `input`. Neue Versionen
+melden sich im Fenster und installieren sich auf Knopfdruck, die Einstellungen
+bleiben.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LabRaTox/Deck-Switch/main/scripts/get.sh | bash

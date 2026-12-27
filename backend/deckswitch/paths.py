@@ -118,6 +118,13 @@ PACKAGED_UNIT: Path = Path("/usr/lib/systemd/user/deckswitch.service")
 
 LOG_FILE: Path = DATA_DIR / "deckswitch.log"
 
+#: Installiert eine neue Fassung. Liegt im Python-Paket und nicht in
+#: ``scripts/``, weil auch das Arch-Paket es braucht.
+UPDATE_SCRIPT: Path = Path(__file__).resolve().parent / "scripts/update.sh"
+
+#: Stand, Protokoll und Arbeitskopien des letzten Updates.
+UPDATE_DIR: Path = DATA_DIR / "update"
+
 #: Zuletzt offene Seite je Deck und Profil.
 PAGE_STATE_FILE: Path = DATA_DIR / "pages.json"
 

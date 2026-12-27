@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -208,6 +208,11 @@ class Manifest(BaseModel):
     #: es auch in zehn nicht, und eine Galerie ohne Ende macht aus jedem
     #: Eintrag eine Diashow.
     screenshots: list[str] = Field(default_factory=list, max_length=MAX_SCREENSHOTS)
+    #: Eigene Bilder je Sprache, etwa ``{"en": ["screenshots/deck-en.png"]}``.
+    #: Für jede andere Sprache gilt :attr:`screenshots`.
+    screenshots_i18n: dict[
+        str, Annotated[list[str], Field(max_length=MAX_SCREENSHOTS)]
+    ] = Field(default_factory=dict)
     #: Wohin bei Fragen — Projektseite, Forum, Fehlerberichte.
     support: str = ""
     #: Was sich zuletzt geändert hat, kurz gehalten. Steht in der
@@ -225,6 +230,10 @@ class Manifest(BaseModel):
     license: str = ""
 
     model_config = {"populate_by_name": True}
+
+    def screenshots_for(self, language: str = "") -> list[str]:
+        """Die Bilder für eine Sprache, sonst die allgemeinen."""
+        return self.screenshots_i18n.get(language) or self.screenshots
 
     def action(self, action_id: str) -> ActionDescriptor | None:
         for action in self.actions:

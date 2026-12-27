@@ -261,8 +261,13 @@ _bilder: dict[str, tuple[bytes, str]] = {}
 _BILDER_MAX = 200
 
 
-def bild(slug: str, version: str, art: str, index: int = 0) -> tuple[bytes, str]:
+def bild(
+    slug: str, version: str, art: str, index: int = 0, sprache: str = ""
+) -> tuple[bytes, str]:
     """Symbol oder Screenshot einer Fassung — Bytes und Inhaltstyp.
+
+    Hat die Fassung eigene Bilder für ``sprache``, gelten die. Sonst und bei
+    einem Store, der das Feld nicht kennt, gilt die allgemeine Liste.
 
     Die Adresse kommt aus dem Katalog und wird nicht hier zusammengesetzt.
     Das ist keine Bequemlichkeit, sondern die Schranke: Geholt wird nur, was
@@ -279,7 +284,8 @@ def bild(slug: str, version: str, art: str, index: int = 0) -> tuple[bytes, str]
     if art == "icon":
         adresse = passend.get("icon_url")
     else:
-        bilder = passend.get("screenshot_urls") or []
+        je_sprache = passend.get("screenshot_urls_i18n") or {}
+        bilder = je_sprache.get(sprache) or passend.get("screenshot_urls") or []
         adresse = bilder[index] if 0 <= index < len(bilder) else None
     if not adresse:
         raise StoreError(texte.t("store.dafuer_nennt_katalog_kein"))
@@ -397,6 +403,8 @@ def verfuegbare_updates(installiert: dict[str, str]) -> list[dict[str, Any]]:
         updates.append({
             "slug": slug,
             "name": eintrag.get("name") or slug,
+            # In allen Sprachen, damit die Oberfläche die eigene zeigen kann.
+            "name_i18n": (eintrag.get("i18n") or {}).get("name"),
             "installed": habe,
             "available": dort,
             "changelog": neueste.get("changelog"),

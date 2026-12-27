@@ -47,6 +47,7 @@ from .runtime import Runtime
 from .virtualdeck import VirtualDevice
 from .services import autostart, backgrounds, backup, plugin_bedarf, programs, screensaver, store
 from .services import render as render_service
+from .services.update import UpdateError
 
 log = logging.getLogger(__name__)
 
@@ -85,10 +86,20 @@ class PageUpdate(BaseModel):
     touch_wallpaper: dict | None = None
 
 
+class PageRestore(BaseModel):
+    """Ein gelöschter Zweig, so wie er vor dem Löschen aussah."""
+
+    #: Die Seite, die gelöscht wurde. Sie kommt an ihren Platz zurück.
+    page_id: str
+    #: Sie selbst und alles, was darunter lag.
+    pages: list[Page]
+
+
 class AppSettingsUpdate(BaseModel):
     """Nur die App-Einstellungen — kein Rundumschlag über die ganze Config."""
 
     language: str | None = None
+    update_check: bool | None = None
 
 
 class VirtualDeckCreate(BaseModel):
@@ -256,6 +267,7 @@ def create_app(
     app = FastAPI(title="DECK//SWITCH", version=__version__, docs_url="/api/docs")
     allowed_origins = _allowed_origins(host, port, dev)
     allowed_hosts = _allowed_hosts(host)
+    runtime.update.url = f"http://{host}:{port}"
 
     # CORS auf die bekannten Herkünfte einschränken. Damit blockt der Browser
     # das *Lesen* fremder Antworten und lässt vorab geprüfte Anfragen (JSON,
@@ -818,6 +830,8 @@ def create_app(
             if payload.language not in ("de", "en"):
                 raise HTTPException(422, texte.t("server.unbekannte_sprache"))
             app_settings.language = payload.language
+        if payload.update_check is not None:
+            app_settings.update_check = payload.update_check
 
         runtime.save_config()
         runtime.icons.clear_cache()
@@ -969,6 +983,31 @@ def create_app(
     # ``async``-Route würde er den Event-Loop blockieren und damit auch den
     # WebSocket, über den das Deck seine Ereignisse meldet. So gibt FastAPI
     # die Route in den Threadpool.
+
+    @app.get("/api/update")
+    def get_update() -> dict[str, Any]:
+        return runtime.update.status()
+
+    @app.post("/api/update/check")
+    async def check_update() -> dict[str, Any]:
+        try:
+            return await runtime.update.check()
+        except UpdateError as exc:
+            raise HTTPException(502, str(exc)) from exc
+
+    @app.post("/api/update/install")
+    def install_update(version: str = Body(..., embed=True)) -> dict[str, Any]:
+        """Installiert genau die Fassung, die der Benutzer angeboten bekam."""
+        try:
+            runtime.update.install(version)
+        except UpdateError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return runtime.update.status()
+
+    @app.post("/api/update/dismiss")
+    def dismiss_update() -> dict[str, Any]:
+        runtime.update.dismiss()
+        return runtime.update.status()
 
     @app.get("/api/autostart")
     def get_autostart() -> dict[str, Any]:
@@ -1142,6 +1181,39 @@ def create_app(
         runtime.save_config()
         runtime.bus.publish(ev.EVT_CONFIG_CHANGED, reason="page_created", page_id=page.id)
         return page.model_dump(mode="json")
+
+    @app.post("/api/pages/restore")
+    async def restore_pages(payload: PageRestore, deck: str | None = None) -> dict[str, Any]:
+        """Holt gelöschte Seiten mit ihren alten Kennungen zurück.
+
+        Die Kennungen müssen dieselben sein: Ordner-Tasten verweisen darauf.
+        Belegungen, die beim Löschen mit verschwunden sind, schickt die
+        Oberfläche danach einzeln.
+        """
+        profile = runtime.deck(deck).profile
+        neu = {page.id: page for page in payload.pages}
+        wurzel = neu.get(payload.page_id)
+        if wurzel is None:
+            raise HTTPException(422, texte.t("server.seite_nicht_gefunden"))
+        if any(pid in profile.pages for pid in neu):
+            raise HTTPException(409, texte.t("server.seite_schon_da"))
+        if wurzel.parent_id is not None and wurzel.parent_id not in profile.pages:
+            raise HTTPException(404, texte.t("server.uebergeordnete_seite_existiert_nicht"))
+        # Jede andere muss unter der Wurzel hängen. Ein Ring oder eine Waise
+        # wäre in der Seitenliste nicht erreichbar.
+        teilbaum = Profile(root_page_id=wurzel.id, pages=neu).subtree_ids(wurzel.id)
+        if teilbaum != set(neu):
+            raise HTTPException(422, texte.t("server.uebergeordnete_seite_existiert_nicht"))
+
+        position = wurzel.order
+        profile.pages.update(neu)
+        profile.move_page(wurzel.id, wurzel.parent_id, position)
+        runtime.save_config()
+        runtime.request_redraw()
+        runtime.bus.publish(ev.EVT_CONFIG_CHANGED, reason="page_restored", page_id=wurzel.id)
+        return {
+            "pages": {pid: p.model_dump(mode="json") for pid, p in profile.pages.items()}
+        }
 
     @app.patch("/api/pages/{page_id}")
     async def update_page(
@@ -1466,8 +1538,8 @@ def create_app(
         return FileResponse(candidate, media_type=media, headers=headers)
 
     @app.get("/api/plugins/{plugin_id}/screenshot/{index}")
-    async def plugin_screenshot(plugin_id: str, index: int) -> Response:
-        """Eines der Bilder aus der Detailansicht.
+    async def plugin_screenshot(plugin_id: str, index: int, language: str = "") -> Response:
+        """Eines der Bilder aus der Detailansicht, in ``language`` wenn es das gibt.
 
         Angesprochen über die Position, nicht über den Dateinamen: Der
         stünde sonst in jeder Bild-Adresse und käme aus fremder Hand.
@@ -1476,7 +1548,7 @@ def create_app(
         if loaded is None:
             raise HTTPException(404, texte.t("server.plugin_nicht_gefunden"))
 
-        bilder = loaded.manifest.screenshots
+        bilder = loaded.manifest.screenshots_for(language)
         if not 0 <= index < len(bilder):
             raise HTTPException(404, texte.t("server.kein_bild_dieser_stelle"))
 
@@ -1774,11 +1846,15 @@ def create_app(
         return await _store_bild(slug, version, "icon", 0)
 
     @app.get("/api/store/plugins/{slug}/{version}/screenshot/{index}")
-    async def store_screenshot(slug: str, version: str, index: int) -> Response:
+    async def store_screenshot(
+        slug: str, version: str, index: int, language: str = ""
+    ) -> Response:
         """Eines der Bilder aus der Store-Detailansicht."""
-        return await _store_bild(slug, version, "screenshot", index)
+        return await _store_bild(slug, version, "screenshot", index, language)
 
-    async def _store_bild(slug: str, version: str, art: str, index: int) -> Response:
+    async def _store_bild(
+        slug: str, version: str, art: str, index: int, language: str = ""
+    ) -> Response:
         """Holt ein Bild beim Store und reicht es an die Oberfläche weiter.
 
         Über das Backend und nicht direkt: Dort steht, welche Adressen der
@@ -1786,7 +1862,7 @@ def create_app(
         Oberfläche muss keine fremde Herkunft laden.
         """
         try:
-            daten, typ = await _im_hintergrund(lambda: store.bild(slug, version, art, index))
+            daten, typ = await _im_hintergrund(lambda: store.bild(slug, version, art, index, language))
         except store.StoreError as exc:
             raise HTTPException(404, str(exc)) from exc
         return Response(

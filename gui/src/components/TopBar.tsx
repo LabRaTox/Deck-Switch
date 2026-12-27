@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { toError, useStore } from "../store";
 import type { DeckInfo } from "../types";
 import { HilfeMenue } from "./HilfeMenue";
+import { UpdateButton } from "./UpdateBanner";
 import { Wordmark } from "./Wordmark";
 
 /** Kopfzeile: Ansichtswechsel, Deckauswahl, Gerätestatus und Helligkeit. */
@@ -76,6 +77,7 @@ export function TopBar() {
           );
         })}
         <HilfeMenue />
+        <UpdateButton />
       </nav>
 
       <div className="topbar-right">

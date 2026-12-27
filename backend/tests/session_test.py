@@ -477,6 +477,17 @@ def main():
     check("drei gehen durch", len(drei.screenshots) == 3)
     check("ohne Angabe bleibt es leer", Manifest(id="x", name="X").screenshots == [])
 
+    print("\nImages per language")
+    plain = Manifest.model_validate({"id": "x", "name": "X", "screenshots": ["a.png"]})
+    check("an old manifest shows its images in every language",
+          plain.screenshots_for("en") == plain.screenshots_for("de") == ["a.png"])
+    both = Manifest.model_validate(
+        {"id": "x", "name": "X", "screenshots": ["a.png"], "screenshots_i18n": {"en": ["b.png"], "fr": []}}
+    )
+    check("a language with its own images gets those", both.screenshots_for("en") == ["b.png"])
+    check("any other falls back",
+          both.screenshots_for("de") == both.screenshots_for("fr") == both.screenshots_for() == ["a.png"])
+
     # SVG ist als Bildschirmfoto nicht vorgesehen: Es bringt eine ganze
     # Skriptsprache mit, und die Datei stammt aus fremder Hand.
     from deckswitch.server import PLUGIN_SCREENSHOT_SUFFIXES

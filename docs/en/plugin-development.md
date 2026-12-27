@@ -39,6 +39,19 @@ On top of that you can give up to three images for the detail view:
 Screenshots must be PNG, JPEG or WebP, SVG is not accepted here. With more
 than three entries the manifest is invalid and the plugin does not load.
 
+If your images contain text, you can add a set per language:
+
+```json
+{
+  "screenshots": ["screenshots/deck.png"],
+  "screenshots_i18n": { "en": ["screenshots/deck-en.png"] }
+}
+```
+
+The list replaces `screenshots` for that language, up to three images here as
+well. Every other language shows `screenshots`, and so do versions of
+DECK//SWITCH that do not know the field. Always fill in `screenshots`.
+
 ## Action plugin
 
 A minimal example: a plugin with one action that counts up.

@@ -190,6 +190,28 @@ def main():
         [p.order for p in live.children(None)] == list(range(len(live.children(None)))),
     )
 
+    print("\n== Restoring deleted pages ==")
+    parent = request(app, "POST", "/api/pages", {"name": "A", "parent_id": None}).json()
+    child = request(app, "POST", "/api/pages", {"name": "B", "parent_id": parent["id"]}).json()
+    request(app, "POST", f"/api/pages/{parent['id']}/move", {"parent_id": None, "index": 1})
+    order_before = [p.name for p in live.children(None)]
+    saved = [live.pages[p["id"]].model_dump(mode="json") for p in (parent, child)]
+    payload = {"page_id": parent["id"], "pages": saved}
+    check("existing pages are not overwritten",
+          request(app, "POST", "/api/pages/restore", payload).status_code == 409)
+    request(app, "DELETE", f"/api/pages/{parent['id']}")
+    orphan = {"page_id": parent["id"], "pages": [saved[0], {**saved[1], "parent_id": "nowhere"}]}
+    check("an orphan is refused",
+          request(app, "POST", "/api/pages/restore", orphan).status_code == 422)
+    loop = {"page_id": parent["id"], "pages": [{**saved[0], "parent_id": child["id"]}, saved[1]]}
+    check("a loop is refused",
+          request(app, "POST", "/api/pages/restore", loop).status_code == 404)
+    check("a refusal changes nothing", parent["id"] not in live.pages)
+    response = request(app, "POST", "/api/pages/restore", payload)
+    check("the branch comes back", response.status_code == 200, str(response.status_code))
+    check("at its old place", [p.name for p in live.children(None)] == order_before)
+    check("with its sub page", [p.id for p in live.children(parent["id"])] == [child["id"]])
+
     print("\n" + ("Alle Prüfungen bestanden." if not FAILS else f"FEHLER: {FAILS}"))
     return 1 if FAILS else 0
 

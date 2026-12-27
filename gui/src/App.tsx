@@ -4,18 +4,20 @@ import { useTranslation } from "react-i18next";
 import { connectEvents } from "./api/client";
 import { ActionLibrary } from "./components/ActionLibrary";
 import { DeckGrid } from "./components/DeckGrid";
+import { EditorBar } from "./components/EditorBar";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { Inspector } from "./components/Inspector";
 import { InstallRequestBanner } from "./components/PluginInstaller";
-import { PageCrumbs, PageTree } from "./components/PageTree";
+import { PageTree } from "./components/PageTree";
 import { AboutView } from "./components/AboutView";
 import { PluginsView } from "./components/PluginsView";
 import { SettingsView } from "./components/SettingsView";
+import { UpdateBanner, UpdateDialog } from "./components/UpdateBanner";
 import { TopBar } from "./components/TopBar";
 import { Wordmark } from "./components/Wordmark";
 import i18n from "./i18n";
 import { echosVergessen, istEigenesEcho, seitenEcho, slotEcho, useStore } from "./store";
-import type { BackendError, DeckInfo, DeviceInfo, PluginInfo } from "./types";
+import type { BackendError, DeckInfo, DeviceInfo, PluginInfo, UpdateStatus } from "./types";
 
 /** Config-Änderungen, bei denen sich an den Plugins nichts ändert. */
 const GRUENDE_OHNE_PLUGINS = new Set([
@@ -24,6 +26,7 @@ const GRUENDE_OHNE_PLUGINS = new Set([
   "page_created",
   "page_deleted",
   "page_moved",
+  "page_restored",
   "page_updated",
   "profile_changed",
   "profile_created",
@@ -108,10 +111,14 @@ export default function App() {
             // nicht, und die Ansicht stünde vor einer leeren Seite.
             const gemeint = String(event.data.deck ?? "");
             if (gemeint && gemeint !== store.activeDeck) break;
-            useStore.setState({
-              currentPageId: String(event.data.page_id ?? ""),
-              selection: null,
-            });
+            const seite = String(event.data.page_id ?? "");
+            // Steht der Editor schon dort, war es sein eigener Wechsel. Eine
+            // Auswahl, die er seither getroffen hat, bleibt dann bestehen.
+            useStore.setState(
+              seite === store.currentPageId
+                ? { currentPageId: seite }
+                : { currentPageId: seite, selection: null },
+            );
             store.bumpPreview();
             break;
           }
@@ -120,6 +127,8 @@ export default function App() {
             // stehen lokal schon, ein Neuladen brächte nur Last und könnte
             // überschreiben, was gerade getippt wird.
             const grund = String(event.data.reason ?? "");
+            // Ohne Grund heißt: Die ganze Config wurde ersetzt.
+            if (!grund) store.clearHistory();
             const seite = String(event.data.page_id ?? "");
             if (
               grund === "slot_changed" &&
@@ -172,8 +181,12 @@ export default function App() {
             // angezeigt, nie automatisch ausgeführt.
             store.addInstallRequest(event.data as never);
             break;
+          case "update":
+            useStore.setState({ update: event.data as unknown as UpdateStatus });
+            break;
           case "hello":
             store.setOnline(true);
+            void store.refreshUpdate();
             void store.loadInstallRequests();
             break;
         }
@@ -232,6 +245,7 @@ export default function App() {
   return (
     <div className="app">
       <TopBar />
+      <UpdateBanner />
       <InstallRequestBanner />
       <ErrorBanner />
       {view === "editor" && (
@@ -240,7 +254,7 @@ export default function App() {
           <main className="stage">
             <PageTree />
             <div className="stage-main">
-              <PageCrumbs />
+              <EditorBar />
               <DeckGrid />
             </div>
           </main>
@@ -250,6 +264,7 @@ export default function App() {
       {view === "plugins" && <PluginsView />}
       {view === "settings" && <SettingsView />}
       {view === "about" && <AboutView />}
+      <UpdateDialog />
     </div>
   );
 }

@@ -242,6 +242,40 @@ class TrayItem(ServiceInterface):
 # --------------------------------------------------------------------------
 
 
+def open_gui(url: str) -> None:
+    """Öffnet das Fenster; ersatzweise die Oberfläche im Browser.
+
+    Das Fenster ist der reguläre Weg in die Anwendung. Nur wenn es
+    keines gibt — nicht gebaut, nicht installiert — bleibt der Browser,
+    der dieselbe Oberfläche vom selben Server bekommt.
+    """
+    befehl = paths.gui_command()
+    if befehl is not None:
+        try:
+            # Eigene Sitzung: Das Fenster soll weiterleben, wenn das
+            # Backend neu startet, und nicht an dessen Prozessgruppe
+            # hängen.
+            # Ausgaben landen im Nichts, nicht im Journal: WebKitGTK
+            # schreibt beim Start seitenweise eigene Fehlermeldungen,
+            # die hier nur das Log zumüllen würden. Dass gestartet
+            # wurde, hält stattdessen diese Zeile fest.
+            subprocess.Popen(
+                befehl,
+                start_new_session=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            log.info("Fenster gestartet: %s", " ".join(befehl))
+            return
+        except OSError as exc:
+            log.warning("Fenster ließ sich nicht starten: %s", exc)
+
+    try:
+        webbrowser.open(url)
+    except Exception as exc:
+        log.warning("Oberfläche ließ sich nicht öffnen: %s", exc)
+
+
 class SystemTray:
     """Meldet ein Tray-Symbol an und hält es aktuell."""
 
@@ -265,6 +299,8 @@ class SystemTray:
         self.connected = False
         self.dimmed = False
         self.device_name = ""
+        #: Neue Fassung, auf die das Menü hinweist. Leer ohne eine.
+        self.update_version = ""
         self.detail = texte.t("tray.backend_laeuft")
 
     # -- Anmelden ----------------------------------------------------------
@@ -326,6 +362,16 @@ class SystemTray:
             if changed:
                 self.item.NewIcon()
 
+    def offer_update(self, version: str) -> None:
+        """Nimmt den Hinweis auf eine neue Fassung ins Menü oder heraus."""
+        if version == self.update_version:
+            return
+        self.update_version = version
+        if self.menu is not None:
+            self.menu.entries = self._entries()
+            with contextlib.suppress(Exception):
+                self.menu.LayoutUpdated()
+
     def pixmaps(self) -> list:
         # Reichlich Größen anbieten: Findet die Leiste keine passende, skaliert
         # sie selbst — und ein hochgerechnetes 22er sieht bei 24 Pixeln
@@ -348,7 +394,12 @@ class SystemTray:
     # -- Menüaktionen ------------------------------------------------------
 
     def _entries(self) -> list[dict]:
+        update = [
+            {"label": texte.t("tray.update", version=self.update_version),
+             "action": self.open_gui},
+        ] if self.update_version else []
         return [
+            *update,
             {"label": texte.t("tray.oberflaeche_oeffnen"), "action": self.open_gui},
             {"separator": True, "label": ""},
             {"label": texte.t("tray.geraet_neu_verbinden"), "action": self._reconnect},
@@ -357,37 +408,7 @@ class SystemTray:
         ]
 
     def open_gui(self) -> None:
-        """Öffnet das Fenster; ersatzweise die Oberfläche im Browser.
-
-        Das Fenster ist der reguläre Weg in die Anwendung. Nur wenn es
-        keines gibt — nicht gebaut, nicht installiert — bleibt der Browser,
-        der dieselbe Oberfläche vom selben Server bekommt.
-        """
-        befehl = paths.gui_command()
-        if befehl is not None:
-            try:
-                # Eigene Sitzung: Das Fenster soll weiterleben, wenn das
-                # Backend neu startet, und nicht an dessen Prozessgruppe
-                # hängen.
-                # Ausgaben landen im Nichts, nicht im Journal: WebKitGTK
-                # schreibt beim Start seitenweise eigene Fehlermeldungen,
-                # die hier nur das Log zumüllen würden. Dass gestartet
-                # wurde, hält stattdessen diese Zeile fest.
-                subprocess.Popen(
-                    befehl,
-                    start_new_session=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                log.info("Fenster gestartet: %s", " ".join(befehl))
-                return
-            except OSError as exc:
-                log.warning("Fenster ließ sich nicht starten: %s", exc)
-
-        try:
-            webbrowser.open(self.url)
-        except Exception as exc:
-            log.warning("Oberfläche ließ sich nicht öffnen: %s", exc)
+        open_gui(self.url)
 
     def _reconnect(self) -> None:
         if self._on_reconnect is not None:

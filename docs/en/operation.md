@@ -15,7 +15,8 @@ right.
   assignment.
 * A right click on a tile opens a menu with *Copy*, *Cut*, *Paste* and
   *Delete*. Paste only works if the copied action fits the spot, a key or a
-  dial.
+  dial. `Ctrl+C`, `Ctrl+X`, `Ctrl+V` and `Del` do the same for the selected
+  tile.
 * The tile preview comes from the backend. It shows exactly what is on the
   device.
 
@@ -24,6 +25,30 @@ description and plugin. Actions that only work on one kind of input are
 marked *Keys only* or *Dials only*. A click on a plugin's header collapses
 its group. You change the order of the plugins by dragging the ⠿ handle in
 the header. While a search is active, the handle is hidden.
+
+### Undo and redo
+
+`Ctrl+Z` takes back the last change, `Ctrl+Shift+Z` or `Ctrl+Y` brings it
+back. The arrows above the deck do the same, their tooltip names the change.
+Covered are assignments, pages (adding, deleting, renaming, moving) and
+background images. The editor jumps to the place that changes. Typing in
+quick succession counts as one step.
+
+A deleted page comes back with its sub-pages and the keys that led there.
+
+The history holds 100 steps and lasts until the window is closed. Loading a
+backup or importing a profile empties it. Settings, deck sizes and deleted
+profiles are not part of it, for those there are the backups. Inside a text
+field `Ctrl+Z` applies to the text.
+
+### Finding a key
+
+`Ctrl+F` or the magnifier above the deck searches all pages and all
+profiles: labels, actions and plugins, settings such as addresses or
+programs, and the names of pages and profiles. Second actions, steps of a
+multi action and dial stacks count too. Pick with the arrow keys, `Enter`
+jumps to the key. If no deck shows that profile, one switches to it, and the
+result says which one. Password fields are left out.
 
 ## Pages and folders
 

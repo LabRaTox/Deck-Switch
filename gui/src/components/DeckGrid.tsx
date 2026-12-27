@@ -229,18 +229,21 @@ function SlotTile({
     {
       key: "copy",
       label: t("grid.copy"),
+      shortcut: t("shortcuts.copy"),
       disabled: !slot,
       onSelect: () => copySlot(here),
     },
     {
       key: "cut",
       label: t("grid.cut"),
+      shortcut: t("shortcuts.cut"),
       disabled: !slot,
       onSelect: () => void cutSlot(here),
     },
     {
       key: "paste",
       label: t("grid.paste"),
+      shortcut: t("shortcuts.paste"),
       disabled: !clipboard || !pasteFits,
       // Gesperrt heißt hier zweierlei — leere Ablage oder unpassende
       // Eingabeart. Ohne Begründung rätselt man, welches davon zutrifft.
@@ -256,6 +259,7 @@ function SlotTile({
     {
       key: "delete",
       label: t("grid.delete"),
+      shortcut: t("shortcuts.delete"),
       disabled: !slot,
       danger: true,
       separated: true,

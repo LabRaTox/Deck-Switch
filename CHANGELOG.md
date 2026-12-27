@@ -4,16 +4,41 @@
 
 ### New
 
+- **Updates from within the app**: DECK//SWITCH looks for new releases on
+  GitHub twice a day, shows what is new and installs it with one click,
+  both for the one-line installation and for the Arch package. If the new
+  version does not start, the one-line installation goes back to the old
+  one. The search can be switched off in the settings. A git checkout is
+  only told about new versions, never changed
+- **Discover**: the plugin page opens with a start page. The newest plugin
+  stands large on top, rows below show new, popular, recently updated and
+  top rated ones with a picture each, and the categories are one click away.
+  The search there covers every type at once
+- **Undo and redo** in the editor with `Ctrl+Z` and `Ctrl+Shift+Z`, for
+  assignments, pages and background images. A deleted page comes back with
+  its sub pages and the keys that led there
+- **Find a key** with `Ctrl+F`: searches labels, actions and settings on all
+  pages and in all profiles and jumps to the key
+- `Ctrl+C`, `Ctrl+X`, `Ctrl+V` and `Del` work on the selected tile
+- Plugins can bring their own images for each language
+  (`screenshots_i18n`). Plugins without them look the same as before
 - Each deck remembers its open page across a restart, separately for every
   profile. If the page no longer exists, the deck starts on the first one
 
 ### Changed
 
+- The way back from a plugin's page leads to the same spot in the list
+- The settings have a menu on the left, a click scrolls to the section
 - Libraries of the window updated
 
 ### Fixed
 
+- The bar with plugin updates names the plugins in the chosen language
+- Before the first device was connected, choosing another profile in the
+  editor had no visible effect
 - Plugin descriptions show their paragraphs instead of one block of text
+- Without a systemd user session the settings now say why start at login
+  cannot be switched, instead of leaving the switch out
 
 ## 1.4.5 · 8 December 2026
 

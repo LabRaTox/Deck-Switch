@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { localized } from "../i18n";
 import { abhaengigkeitenText } from "../lib/abhaengigkeiten";
+import { imagesFor } from "../lib/images";
 import type { PluginInfo, StorePlugin } from "../types";
 import { Bewertung } from "./Bewertung";
 import { type Angaben, DetailAngaben } from "./DetailAngaben";
@@ -45,7 +46,7 @@ export function PluginDetail({
   const [grosses, setGrosses] = useState(0);
 
   const manifest = plugin.manifest;
-  const bilder = manifest.screenshots ?? [];
+  const bilder = imagesFor(i18n.language, manifest.screenshots, manifest.screenshots_i18n);
   const beschreibung = localized(manifest.description, i18n.language);
   const changelog = localized(manifest.changelog, i18n.language);
 
@@ -119,7 +120,7 @@ export function PluginDetail({
             <div className="detail-bilder">
               <img
                 className="detail-bild-gross"
-                src={api.pluginScreenshotUrl(plugin.id, grosses, manifest.version)}
+                src={api.pluginScreenshotUrl(plugin.id, grosses, manifest.version, i18n.language)}
                 alt=""
               />
               {/* Die Reihe darunter nur, wenn es etwas zu wechseln gibt. */}
@@ -132,7 +133,7 @@ export function PluginDetail({
                       className={i === grosses ? "detail-bild-klein aktiv" : "detail-bild-klein"}
                       onClick={() => setGrosses(i)}
                     >
-                      <img src={api.pluginScreenshotUrl(plugin.id, i, manifest.version)} alt="" />
+                      <img src={api.pluginScreenshotUrl(plugin.id, i, manifest.version, i18n.language)} alt="" />
                     </button>
                   ))}
                 </div>

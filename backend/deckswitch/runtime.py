@@ -40,10 +40,11 @@ from .virtualdeck import DECK_TYPE as VIRTUAL_DECK_TYPE
 from .virtualdeck import NETWORK_DECK_TYPE
 from .virtualdeck import VirtualDevice
 from .deck import PLATZHALTER_KEY, Deck, bindungs_key
-from .events import EventBus, beende_tasks, im_loop
+from .events import EventBus, beende_tasks, im_loop, starte_task
 from .page_state import PageState
 from .plugins.base import Services, SlotContext
 from .plugins.loader import PluginRegistry
+from .services import notification
 from .services.audio import AudioService
 from .services.smartprofile import SmartProfileService
 from .services.desktop import DesktopService
@@ -55,6 +56,7 @@ from .services.render import RenderService
 from .services.session import SessionCapabilities
 from .services.shortcuts import ShortcutService
 from .services.sound import SoundService
+from .services.update import UpdateService
 
 if TYPE_CHECKING:
     from .plugins.installer import InstallRequest
@@ -107,6 +109,10 @@ class Runtime:
         #: Wechselt das Profil, wenn ein anderes Programm nach vorn kommt.
         self.smartprofile = SmartProfileService(self)
         self.netz = NetzService(self)
+        #: Sucht neue Fassungen der Anwendung und installiert sie auf Wunsch.
+        self.update = UpdateService(
+            self.bus, lambda: self.config.app.update_check, self._offer_update
+        )
 
         self._loop: asyncio.AbstractEventLoop | None = None
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sd-hook")
@@ -183,6 +189,7 @@ class Runtime:
 
         self._tasks = [
             asyncio.create_task(self._connection_loop(), name="connection"),
+            asyncio.create_task(self.update.run(), name="update"),
         ]
 
         # Als Dienst startet das Backend gelegentlich vor dem Sitzungsbus.
@@ -195,6 +202,20 @@ class Runtime:
             self._tasks.append(
                 asyncio.create_task(self._session_retry_loop(), name="session-retry")
             )
+
+    def _offer_update(self, version: str) -> None:
+        """Meldet eine neue Fassung auf dem Desktop, ein Klick öffnet das Fenster."""
+        from .tray import open_gui
+
+        starte_task(
+            notification.notify(
+                texte.t("update.notify_title", version=version),
+                texte.t("update.notify_body"),
+                texte.t("update.notify_action"),
+                lambda: open_gui(self.update.url),
+            ),
+            "Update notification",
+        )
 
     async def stop(self) -> None:
         # Jeder Schritt für sich: Was beim einen schiefgeht, darf die

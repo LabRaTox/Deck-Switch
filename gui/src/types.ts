@@ -238,6 +238,8 @@ export interface AppSettings {
   language: "de" | "en";
   host: string;
   port: number;
+  /** Selbsttätig nach neuen Fassungen der Anwendung suchen. */
+  update_check: boolean;
   plugin_order: string[];
 }
 
@@ -355,6 +357,8 @@ export interface Manifest {
   dependencies?: PluginAbhaengigkeiten;
   /** Bis zu drei Bilder für die Detailansicht (Dateinamen im Plugin-Ordner). */
   screenshots?: string[];
+  /** Eigene Bilder je Sprache. Für jede andere gilt `screenshots`. */
+  screenshots_i18n?: Record<string, string[]>;
   /** Projektseite, Forum oder Fehlerberichte. */
   support?: string;
   /** Was sich zuletzt geändert hat. */
@@ -470,6 +474,29 @@ export interface BackendState {
   backgrounds: BackgroundPreset[];
 }
 
+/** Neue Fassung der Anwendung und der Stand ihrer Installation. */
+export interface UpdateStatus {
+  current: string;
+  kind: "folder" | "arch" | "checkout" | "other";
+  installable: boolean;
+  available: {
+    version: string;
+    /** Notizen des Releases, Markdown. */
+    notes: string;
+    url: string;
+    published_at: string | null;
+  } | null;
+  checked_at: number | null;
+  job: {
+    phase: "running" | "done" | "failed";
+    from: string;
+    to: string;
+    error: string;
+    log: string;
+    restart_needed: boolean;
+  } | null;
+}
+
 /** Zustand des systemd-User-Dienstes, der das Backend beim Login startet. */
 export interface AutostartStatus {
   supported: boolean;
@@ -524,6 +551,8 @@ export interface StoreVersion {
   icon_url: string | null;
   /** Die Bilder der Detailansicht — höchstens drei. */
   screenshot_urls: string[];
+  /** Eigene Bilder je Sprache. Ein älterer Store nennt das Feld nicht. */
+  screenshot_urls_i18n?: Record<string, string[]>;
   warnings: StoreWarnung[];
   /** Nur in der Einzelansicht: `approved` oder `withdrawn`. */
   state?: string;
@@ -541,6 +570,8 @@ export interface StorePlugin {
   license: string | null;
   source_url: string | null;
   rating: { up: number; down: number };
+  /** Wann das Plugin zum ersten Mal erschien. Ältere Stores nennen es nicht. */
+  first_released_at?: string;
   latest: StoreVersion;
   /** Name, Kurzsatz und Beschreibung in allen Sprachen des Manifests. */
   i18n?: {
@@ -557,6 +588,7 @@ export interface StorePlugin {
 export interface StoreUpdate {
   slug: string;
   name: string;
+  name_i18n?: LocalizedText | null;
   installed: string;
   available: string;
   changelog: string | null;

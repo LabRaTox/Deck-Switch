@@ -75,11 +75,20 @@ fn lies_abgelegte_datei(
   Ok(tauri::ipc::Response::new(daten))
 }
 
+/// Startet das Fenster neu, nachdem ein Update seine Programmdatei ersetzt hat.
+///
+/// Über `request_restart` und nicht `restart`: Nur so läuft das Beenden ganz
+/// durch, und das neue Fenster hält sich nicht für ein zweites neben dem alten.
+#[tauri::command]
+fn restart_window(app: tauri::AppHandle) {
+  app.request_restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .manage(Abgelegt::default())
-    .invoke_handler(tauri::generate_handler![lies_abgelegte_datei])
+    .invoke_handler(tauri::generate_handler![lies_abgelegte_datei, restart_window])
     // Ob das Ablegen am Fenster oder am Webview gemeldet wird, hängt davon
     // ab, wie das Fenster gebaut ist. Beide Wege merken sich die Pfade.
     .on_window_event(|fenster, ereignis| {

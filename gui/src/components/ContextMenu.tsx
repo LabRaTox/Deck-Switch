@@ -9,6 +9,8 @@ export interface MenuItem {
   danger?: boolean;
   /** Erklärt beim Überfahren, warum ein Eintrag nicht wählbar ist. */
   hint?: string;
+  /** Tastenkürzel, das dasselbe tut. */
+  shortcut?: string;
   /** Trennlinie *über* diesem Eintrag. */
   separated?: boolean;
 }
@@ -96,6 +98,7 @@ export function ContextMenu({
           }}
         >
           {item.label}
+          {item.shortcut && <kbd>{item.shortcut}</kbd>}
         </button>
       ))}
     </div>,

@@ -13,8 +13,11 @@ Das holt `uv`, falls es fehlt, entpackt das neueste Release nach
 Compiler sind nicht nötig, Fenster und Oberfläche kommen fertig mit dem Release.
 Das Passwort wird einmal abgefragt, für alles, was root braucht: fehlende
 Systempakete, die udev-Regel und die Gruppe `input`. Danach läuft das Backend,
-jetzt und bei jeder Anmeldung, und DECK//SWITCH steht im Anwendungsmenü. Zum
-Aktualisieren denselben Befehl noch einmal ausführen, die Einstellungen bleiben.
+jetzt und bei jeder Anmeldung, und DECK//SWITCH steht im Anwendungsmenü.
+
+Neue Versionen bietet das Fenster von selbst an, siehe [Updates](#updates).
+Denselben Befehl noch einmal auszuführen aktualisiert ebenfalls, die
+Einstellungen bleiben.
 
 Das Menü *Hilfe* im Fenster führt zum Repository, zur Discord-Community und zur
 Seite *Über* mit der Version.
@@ -71,7 +74,8 @@ du für die Aktionen *Tastenkombination* und *Text tippen*:
 sudo usermod -aG input "$USER"
 ```
 
-Für ein Update lädst du die neue Paketdatei und installierst sie genauso. Selbst
+Neue Versionen bietet das Fenster von selbst an, siehe [Updates](#updates). Von
+Hand geht es auch: neue Paketdatei laden und genauso installieren. Selbst
 bauen geht auch, die Bibliothek muss dafür ebenfalls schon da sein:
 
 ```sh
@@ -79,6 +83,25 @@ git clone https://github.com/LabRaTox/Deck-Switch.git
 cd Deck-Switch/packaging/aur
 makepkg -si
 ```
+
+## Updates
+
+DECK//SWITCH fragt kurz nach dem Start und danach alle zwölf Stunden bei GitHub
+nach dem neuesten Release. Gibt es eines, kommt eine Benachrichtigung, und neben
+*Hilfe* steht der Knopf **Update verfügbar**. Er zeigt, was neu ist. Installiert
+wird erst mit **Jetzt installieren**.
+Das Deck geht dabei kurz aus, danach startet das Fenster von selbst neu. Die
+Einstellungen bleiben.
+
+| Installation | Was beim Update passiert |
+| --- | --- |
+| mit einem Befehl | derselbe Installer läuft noch einmal. Startet die neue Version nicht, kommt die alte zurück |
+| Arch-Paket | das Paket des Releases wird gegen seine SHA-256-Prüfsumme geprüft und mit pacman installiert, das System fragt nach dem Passwort |
+| Git-Checkout | nur ein Hinweis, aktualisiert wird mit git |
+
+Unter *Einstellungen → Updates* lässt sich die Suche abschalten oder von Hand
+starten. Das Protokoll der letzten Installation liegt in
+`~/.local/share/deckswitch/update/update.log`.
 
 ## Aus dem Repo
 

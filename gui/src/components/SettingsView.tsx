@@ -7,7 +7,9 @@ import { useStore } from "../store";
 import { FehlendePlugins } from "./FehlendePlugins";
 import { KiCard } from "./KiCard";
 import { ScreensaverCard } from "./ScreensaverCard";
+import { SettingsNav } from "./SettingsNav";
 import type { AutostartStatus, SessionCapabilities } from "../types";
+import { UpdateCard } from "./UpdateBanner";
 import { NumberField } from "./NumberField";
 
 /** App- und Geräteeinstellungen sowie Export/Import der Belegung. */
@@ -25,6 +27,7 @@ export function SettingsView() {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const paketInput = useRef<HTMLInputElement>(null);
+  const cards = useRef<HTMLDivElement>(null);
   const [staende, setStaende] = useState<Snapshot[]>([]);
   const [laeuft, setLaeuft] = useState(false);
   const [fehlend, setFehlend] = useState<FehlendesPlugin[]>([]);
@@ -100,291 +103,296 @@ export function SettingsView() {
 
   return (
     <div className="page-view">
-      <div className="page-head">
-        <h2>{t("settings.title")}</h2>
-      </div>
-
-      <section className="settings-card">
-        <h3>{t("settings.general")}</h3>
-
-        <div className="field">
-          <label htmlFor="language">{t("settings.language")}</label>
-          <select
-            id="language"
-            value={config.app.language}
-            onChange={(event) =>
-              void patchApp({ language: event.target.value as "de" | "en" })
-            }
-          >
-            {SUPPORTED_LANGUAGES.map((language) => (
-              <option key={language} value={language}>
-                {t(`settings.languages.${language}`)}
-              </option>
-            ))}
-          </select>
+      <div className="settings-layout">
+        <div className="settings-side">
+          <h2>{t("settings.title")}</h2>
+          <SettingsNav content={cards} />
         </div>
+        <div className="settings-cards" ref={cards}>
+          <section className="settings-card">
+            <h3>{t("settings.general")}</h3>
 
+            <div className="field">
+              <label htmlFor="language">{t("settings.language")}</label>
+              <select
+                id="language"
+                value={config.app.language}
+                onChange={(event) =>
+                  void patchApp({ language: event.target.value as "de" | "en" })
+                }
+              >
+                {SUPPORTED_LANGUAGES.map((language) => (
+                  <option key={language} value={language}>
+                    {t(`settings.languages.${language}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <AutostartField />
-      </section>
+            <AutostartField />
+          </section>
 
-      <DecksCard />
+          <UpdateCard />
 
-      <section className="settings-card">
-        <h3>
-          {t("settings.device")}
-          {decks.length > 1 && (
-            <small className="card-subtitle">
-              {decks.find((deck) => deck.id === activeDeck)?.name ?? ""}
-            </small>
-          )}
-        </h3>
-        {decks.length > 1 && <p className="hint">{t("settings.perDeckHint")}</p>}
+          <DecksCard />
 
-        {/* Ein Overlay hat kein Licht zu regeln. */}
-        {decks.find((deck) => deck.id === activeDeck)?.kind !== "virtual" && (
-          <NumberField
-            label={`${t("settings.brightness")} (%)`}
-            value={device.brightness}
-            min={5}
-            max={100}
-            onChange={(value) => void patchDeck((draft) => ({ ...draft, brightness: value }))}
-          />
-        )}
+          <section className="settings-card">
+            <h3>
+              {t("settings.device")}
+              {decks.length > 1 && (
+                <small className="card-subtitle">
+                  {decks.find((deck) => deck.id === activeDeck)?.name ?? ""}
+                </small>
+              )}
+            </h3>
+            {decks.length > 1 && <p className="hint">{t("settings.perDeckHint")}</p>}
 
-        <NumberField
-          label={`${t("settings.idleDim")} (${t("settings.seconds")})`}
-          help={t("settings.idleDimHint")}
-          value={device.idle_dim_after_s}
-          min={0}
-          max={7200}
-          onChange={(value) =>
-            void patchDeck((draft) => ({ ...draft, idle_dim_after_s: value }))
-          }
-        />
+            {/* Ein Overlay hat kein Licht zu regeln. */}
+            {decks.find((deck) => deck.id === activeDeck)?.kind !== "virtual" && (
+              <NumberField
+                label={`${t("settings.brightness")} (%)`}
+                value={device.brightness}
+                min={5}
+                max={100}
+                onChange={(value) => void patchDeck((draft) => ({ ...draft, brightness: value }))}
+              />
+            )}
 
-        <NumberField
-          label={`${t("settings.idleBrightness")} (%)`}
-          value={device.idle_brightness}
-          min={0}
-          max={100}
-          onChange={(value) =>
-            void patchDeck((draft) => ({ ...draft, idle_brightness: value }))
-          }
-        />
-
-        <NumberField
-          label={`${t("settings.longPressMs")} (${t("settings.milliseconds")})`}
-          value={device.long_press_ms}
-          min={150}
-          max={3000}
-          step={50}
-          onChange={(value) =>
-            void patchDeck((draft) => ({ ...draft, long_press_ms: value }))
-          }
-        />
-
-        <NumberField
-          label={`${t("settings.doublePressMs")} (${t("settings.milliseconds")})`}
-          help={t("settings.doublePressHint")}
-          value={device.double_press_ms}
-          min={120}
-          max={1000}
-          step={20}
-          onChange={(value) =>
-            void patchDeck((draft) => ({ ...draft, double_press_ms: value }))
-          }
-        />
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={device.animations}
-            onChange={(event) =>
-              void patchDeck((draft) => ({
-                ...draft,
-                animations: event.target.checked,
-              }))
-            }
-          />
-          <span>{t("settings.animations")}</span>
-        </label>
-        <small className="help">{t("settings.animationsHint")}</small>
-
-        {device.animations && (
-          <NumberField
-            label={t("settings.animationFps")}
-            value={device.animation_fps}
-            min={1}
-            max={30}
-            onChange={(value) =>
-              void patchDeck((draft) => ({ ...draft, animation_fps: value }))
-            }
-          />
-        )}
-
-        <NumberField
-          label={`${t("settings.tickInterval")} (${t("settings.seconds")})`}
-          value={device.tick_interval_s}
-          min={0.2}
-          max={10}
-          step={0.1}
-          onChange={(value) =>
-            void patchDeck((draft) => ({ ...draft, tick_interval_s: value }))
-          }
-        />
-      </section>
-
-      <ScreensaverCard />
-
-      <section className="settings-card">
-        <h3>{t("settings.touchstrip")}</h3>
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={device.swipe_switches_page}
-            onChange={(event) =>
-              void patchDeck((draft) => ({
-                ...draft,
-                swipe_switches_page: event.target.checked,
-              }))
-            }
-          />
-          <span>{t("settings.swipeSwitchesPage")}</span>
-        </label>
-        <small className="help">{t("settings.swipeHint")}</small>
-
-        {device.swipe_switches_page && (
-          <>
             <NumberField
-              label={`${t("settings.swipeDistance")} (${t("settings.pixels")})`}
-              value={device.swipe_min_distance}
-              min={20}
-              max={400}
-              step={10}
+              label={`${t("settings.idleDim")} (${t("settings.seconds")})`}
+              help={t("settings.idleDimHint")}
+              value={device.idle_dim_after_s}
+              min={0}
+              max={7200}
               onChange={(value) =>
-                void patchDeck((draft) => ({ ...draft, swipe_min_distance: value }))
+                void patchDeck((draft) => ({ ...draft, idle_dim_after_s: value }))
+              }
+            />
+
+            <NumberField
+              label={`${t("settings.idleBrightness")} (%)`}
+              value={device.idle_brightness}
+              min={0}
+              max={100}
+              onChange={(value) =>
+                void patchDeck((draft) => ({ ...draft, idle_brightness: value }))
+              }
+            />
+
+            <NumberField
+              label={`${t("settings.longPressMs")} (${t("settings.milliseconds")})`}
+              value={device.long_press_ms}
+              min={150}
+              max={3000}
+              step={50}
+              onChange={(value) =>
+                void patchDeck((draft) => ({ ...draft, long_press_ms: value }))
+              }
+            />
+
+            <NumberField
+              label={`${t("settings.doublePressMs")} (${t("settings.milliseconds")})`}
+              help={t("settings.doublePressHint")}
+              value={device.double_press_ms}
+              min={120}
+              max={1000}
+              step={20}
+              onChange={(value) =>
+                void patchDeck((draft) => ({ ...draft, double_press_ms: value }))
               }
             />
 
             <label className="checkbox">
               <input
                 type="checkbox"
-                checked={device.swipe_wraps}
+                checked={device.animations}
                 onChange={(event) =>
                   void patchDeck((draft) => ({
                     ...draft,
-                    swipe_wraps: event.target.checked,
+                    animations: event.target.checked,
                   }))
                 }
               />
-              <span>{t("settings.swipeWraps")}</span>
+              <span>{t("settings.animations")}</span>
             </label>
-          </>
-        )}
-      </section>
+            <small className="help">{t("settings.animationsHint")}</small>
 
-      <section className="settings-card">
-        <h3>{t("settings.backup")}</h3>
+            {device.animations && (
+              <NumberField
+                label={t("settings.animationFps")}
+                value={device.animation_fps}
+                min={1}
+                max={30}
+                onChange={(value) =>
+                  void patchDeck((draft) => ({ ...draft, animation_fps: value }))
+                }
+              />
+            )}
 
-        <div className="row">
-          <a className="btn" href={api.exportUrl()} download="streamdeck-config.json">
-            {t("settings.export")}
-          </a>
-          <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
-            {t("settings.import")}
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void importFile(file);
-              event.target.value = "";
-            }}
-          />
+            <NumberField
+              label={`${t("settings.tickInterval")} (${t("settings.seconds")})`}
+              value={device.tick_interval_s}
+              min={0.2}
+              max={10}
+              step={0.1}
+              onChange={(value) =>
+                void patchDeck((draft) => ({ ...draft, tick_interval_s: value }))
+              }
+            />
+          </section>
+
+          <ScreensaverCard />
+
+          <section className="settings-card">
+            <h3>{t("settings.touchstrip")}</h3>
+
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={device.swipe_switches_page}
+                onChange={(event) =>
+                  void patchDeck((draft) => ({
+                    ...draft,
+                    swipe_switches_page: event.target.checked,
+                  }))
+                }
+              />
+              <span>{t("settings.swipeSwitchesPage")}</span>
+            </label>
+            <small className="help">{t("settings.swipeHint")}</small>
+
+            {device.swipe_switches_page && (
+              <>
+                <NumberField
+                  label={`${t("settings.swipeDistance")} (${t("settings.pixels")})`}
+                  value={device.swipe_min_distance}
+                  min={20}
+                  max={400}
+                  step={10}
+                  onChange={(value) =>
+                    void patchDeck((draft) => ({ ...draft, swipe_min_distance: value }))
+                  }
+                />
+
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={device.swipe_wraps}
+                    onChange={(event) =>
+                      void patchDeck((draft) => ({
+                        ...draft,
+                        swipe_wraps: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>{t("settings.swipeWraps")}</span>
+                </label>
+              </>
+            )}
+          </section>
+
+          <section className="settings-card">
+            <h3>{t("settings.backup")}</h3>
+
+            <div className="row">
+              <a className="btn" href={api.exportUrl()} download="streamdeck-config.json">
+                {t("settings.export")}
+              </a>
+              <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+                {t("settings.import")}
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void importFile(file);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            <small className="help">{t("settings.exportHint")}</small>
+
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={importMerge}
+                onChange={(event) => setImportMerge(event.target.checked)}
+              />
+              <span>{t("settings.importMerge")}</span>
+            </label>
+
+            <h4>{t("settings.paket")}</h4>
+            <div className="row">
+              <a className="btn" href={api.backupUrl()}>
+                {t("settings.paketLaden")}
+              </a>
+              <button
+                type="button"
+                className="btn"
+                disabled={laeuft}
+                onClick={() => paketInput.current?.click()}
+              >
+                {t("settings.paketEinspielen")}
+              </button>
+              <input
+                ref={paketInput}
+                type="file"
+                accept="application/zip,.zip"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void paketEinspielen(file);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            <small className="help">{t("settings.paketHint")}</small>
+
+            {/* Zugeklappt, weil die Liste sonst die halbe Seite einnimmt und
+                man sie an den meisten Tagen gar nicht braucht. */}
+            <details className="staende">
+              <summary>
+                {t("settings.staende")}
+                <span className="hint"> ({staende.length})</span>
+              </summary>
+              <small className="help">{t("settings.staendeHint")}</small>
+              {staende.length === 0 ? (
+                <p className="hint">{t("settings.staendeKeine")}</p>
+              ) : (
+                <ul className="standliste">
+                  {staende.map((stand) => (
+                    <li key={stand.name}>
+                      <span>{alsZeit(stand.saved_at)}</span>
+                      <span className="hint">{Math.round(stand.size / 1024)} kB</span>
+                      <button
+                        type="button"
+                        className="btn small"
+                        disabled={laeuft}
+                        onClick={() => void standZurueck(stand)}
+                      >
+                        {t("settings.standZurueck")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+
+            {message && (
+              <p className={message.kind === "ok" ? "saved-hint" : "error-text"}>
+                {message.text}
+              </p>
+            )}
+          </section>
+
+          <SessionCard />
+
+          <KiCard />
         </div>
-        <small className="help">{t("settings.exportHint")}</small>
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={importMerge}
-            onChange={(event) => setImportMerge(event.target.checked)}
-          />
-          <span>{t("settings.importMerge")}</span>
-        </label>
-
-        <h4>{t("settings.paket")}</h4>
-        <div className="row">
-          <a className="btn" href={api.backupUrl()}>
-            {t("settings.paketLaden")}
-          </a>
-          <button
-            type="button"
-            className="btn"
-            disabled={laeuft}
-            onClick={() => paketInput.current?.click()}
-          >
-            {t("settings.paketEinspielen")}
-          </button>
-          <input
-            ref={paketInput}
-            type="file"
-            accept="application/zip,.zip"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void paketEinspielen(file);
-              event.target.value = "";
-            }}
-          />
-        </div>
-        <small className="help">{t("settings.paketHint")}</small>
-
-        {/* Zugeklappt, weil die Liste sonst die halbe Seite einnimmt und
-            man sie an den meisten Tagen gar nicht braucht. */}
-        <details className="staende">
-          <summary>
-            {t("settings.staende")}
-            <span className="hint"> ({staende.length})</span>
-          </summary>
-          <small className="help">{t("settings.staendeHint")}</small>
-          {staende.length === 0 ? (
-            <p className="hint">{t("settings.staendeKeine")}</p>
-          ) : (
-            <ul className="standliste">
-              {staende.map((stand) => (
-                <li key={stand.name}>
-                  <span>{alsZeit(stand.saved_at)}</span>
-                  <span className="hint">{Math.round(stand.size / 1024)} kB</span>
-                  <button
-                    type="button"
-                    className="btn small"
-                    disabled={laeuft}
-                    onClick={() => void standZurueck(stand)}
-                  >
-                    {t("settings.standZurueck")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
-
-        {message && (
-          <p className={message.kind === "ok" ? "saved-hint" : "error-text"}>
-            {message.text}
-          </p>
-        )}
-      </section>
-
-      <SessionCard />
-
-      <KiCard />
+      </div>
 
       {fehlend.length > 0 && (
         <FehlendePlugins liste={fehlend} onClose={() => setFehlend([])} />

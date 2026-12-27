@@ -128,9 +128,19 @@ Auswahllisten verhalten sich genauso: Die Einträge verschwinden, nur der schon
 gewählte bleibt stehen und ist mit „(in dieser Sitzung wirkungslos)"
 markiert.
 
+## Die Startseite
+
+*Plugins* öffnet mit dem Reiter *Discover*. Unter dem Suchfeld stehen die
+Kategorien, ein Klick springt in die passende Liste. Darunter steht das
+neueste Plugin des Stores im Großformat. Die Reihen zeigen, was neu ist, was
+in den letzten 30 Tagen am meisten geladen wurde, was zuletzt aktualisiert
+wurde und, sobald es Bewertungen gibt, was am besten bewertet ist. Die
+Pfeile an den Rändern blättern weiter, ein Klick auf eine Kachel öffnet die
+Detailseite. Das Suchfeld sucht hier in allen Arten zugleich.
+
 ## Die Plugin-Liste
 
-Unter *Plugins* stehen die installierten Plugins und die Kacheln aus dem
+In den übrigen Reitern stehen die installierten Plugins und die Kacheln aus dem
 Store in einer Liste. Oben wählst du die Art (*Plugins*, *Icons*,
 *Bildschirmschoner*, *Hintergrundbilder*), links eine Kategorie, *Alle* oder
 *Installiert*. Die Zahlen daneben zählen, was das Suchfeld (*Plugins

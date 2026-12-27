@@ -32,7 +32,9 @@ backend/
                          autostart, app icon, input (uinput), media (MPRIS),
                          desktop (KDE), soundboard, overlay, global
                          shortcuts, automatic profile switching, program
-                         list, session detection, portal, backup, plugin store
+                         list, session detection, portal, backup, plugin store,
+                         notifications, updates of the application
+    scripts/update.sh    installs a new version, runs as a unit of its own
     web/netdeck.html     the page a network guest gets in the browser
   plugins/               bundled plugins, ordinary ones technically
     audio/ system/ streamdeck/ multi/ sound/ iconset-tabler/
@@ -66,6 +68,7 @@ sessions on the same plugins.
 | `~/.local/share/deckswitch/wallpapers/` | touch strip wallpapers (800 × 100) |
 | `~/.local/share/deckswitch/plugins/` | plugins installed afterwards |
 | `~/.local/share/deckswitch/app/` | the application itself after the one-command install |
+| `~/.local/share/deckswitch/update/` | state and log of the last update |
 | `~/.local/share/deckswitch/deckswitch.log` | backend log |
 | `~/.cache/deckswitch/fensterstart` | how the window starts on this system ([setup.md](setup.md#when-the-window-does-not-open)) |
 | `~/.config/systemd/user/deckswitch.service` | service for start at login, only in a checkout or one-command install (the package brings its own) |

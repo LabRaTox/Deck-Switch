@@ -345,6 +345,23 @@
     "youtubeWaiting": "Warte auf die Bestätigung bei Google …",
     "saveOnClose": "Die Änderungen an diesen Einstellungen übernehmen?"
   },
+  "discover": {
+    "tab": "Discover",
+    "loading": "Der Store wird geladen …",
+    "empty": "Der Store zeigt gerade nichts an. Deine Plugins findest du in den Reitern daneben.",
+    "fresh": "Neu",
+    "updated": "Zuletzt aktualisiert",
+    "rated": "Am besten bewertet",
+    "back": "Zurückblättern",
+    "forward": "Weiterblättern",
+    "installed": "Installiert",
+    "update": "Update",
+    "newest": "Neu im Store",
+    "popular": "Gerade beliebt",
+    "downloads": "{{count}}× in {{days}} Tagen geladen",
+    "categories": "Kategorien",
+    "details": "Mehr erfahren"
+  },
   "settings": {
     "title": "Einstellungen",
     "language": "Sprache",
@@ -674,8 +691,7 @@
     "ratingYours": "deine Bewertung",
     "ratingDownNeedsReason": "Bei einem Daumen nach unten schreib bitte kurz dazu, was nicht passt.",
     "ratingOwn": "Dein eigenes Plugin kannst du nicht bewerten.",
-    "updatesAvailable": "{{count}} Aktualisierung verfügbar",
-    "updatesAvailable_other": "{{count}} Aktualisierungen verfügbar",
+    "updatesAvailable": "Updates verfügbar",
     "updateAll": "Alle aktualisieren",
     "updatedAll": "{{count}} Plugin aktualisiert",
     "updatedAll_other": "{{count}} Plugins aktualisiert",
@@ -738,5 +754,82 @@
     "released_other": "{{count}} Tasten freigegeben",
     "none": "Noch keine. Freigeben lässt sich jede Taste und jeder Dial im Inspector.",
     "noDescription": "ohne Beschreibung"
+  },
+  "update": {
+    "available": "DECK//SWITCH {{version}} ist da",
+    "installed": "Installiert ist {{version}}.",
+    "whatsNew": "Was ist neu?",
+    "later": "Später",
+    "install": "Jetzt installieren",
+    "onGithub": "Auf GitHub ansehen",
+    "checkout": "Diese Installation läuft aus einem Git-Checkout und wird mit git aktualisiert.",
+    "other": "Diese Installation kann sich nicht selbst aktualisieren.",
+    "preparing": "Update wird vorbereitet …",
+    "running": "DECK//SWITCH {{version}} wird installiert …",
+    "runningHint": "Das Deck geht dabei kurz aus, und dieses Fenster startet danach neu. Die Einstellungen bleiben. Falls ein Passwort nötig ist, fragt das System danach.",
+    "failed": "Das Update auf {{version}} hat nicht geklappt",
+    "log": "Protokoll: {{path}}",
+    "retry": "Noch einmal versuchen",
+    "dismiss": "Schließen",
+    "done": "DECK//SWITCH ist jetzt auf Version {{version}}",
+    "restartBackend": "Version {{version}} ist installiert",
+    "restartBackendHint": "Das Backend läuft nicht als Dienst und noch mit der alten Version. Beende es über das Symbol in der Leiste und öffne DECK//SWITCH neu.",
+    "restartWindow": "Dieses Fenster zeigt noch die alte Version",
+    "restartWindowHint": "Nach dem Neustart des Fensters passt es zur installierten Version {{version}}.",
+    "restart": "Fenster neu starten",
+    "title": "Updates",
+    "auto": "Nach neuen Versionen suchen",
+    "autoHint": "Fragt zweimal am Tag bei GitHub nach. Installiert wird erst, wenn du es bestätigst.",
+    "check": "Jetzt suchen",
+    "checking": "Suche läuft …",
+    "upToDate": "Version {{version}} ist aktuell.",
+    "button": "Update verfügbar",
+    "installHint": "Beim Installieren geht das Deck kurz aus, danach startet dieses Fenster neu. Die Einstellungen bleiben. Falls ein Passwort nötig ist, fragt das System danach."
+  },
+  "history": {
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "undoEmpty": "Nichts rückgängig zu machen",
+    "redoEmpty": "Nichts zu wiederholen",
+    "gone": "Diese Seite gibt es nicht mehr.",
+    "labels": {
+      "slot": "Belegung geändert",
+      "slotMoved": "Belegung verschoben",
+      "pageCreated": "Seite angelegt",
+      "pageDeleted": "Seite gelöscht",
+      "pageRenamed": "Seite umbenannt",
+      "pageMoved": "Seite verschoben",
+      "wallpaper": "Hintergrundbild geändert"
+    }
+  },
+  "shortcuts": {
+    "undo": "Strg+Z",
+    "redo": "Strg+Umschalt+Z",
+    "search": "Strg+F",
+    "copy": "Strg+C",
+    "cut": "Strg+X",
+    "paste": "Strg+V",
+    "delete": "Entf"
+  },
+  "keySearch": {
+    "title": "Taste suchen",
+    "placeholder": "Beschriftung, Aktion oder Einstellung",
+    "hint": "Gesucht wird auf allen Seiten und in allen Profilen. Mit den Pfeiltasten wählen, Enter springt zur Taste.",
+    "none": "Keine Taste gefunden.",
+    "more": "{{shown}} von {{count}} Treffern. Ein weiteres Wort grenzt sie ein.",
+    "switches": "{{deck}} wechselt das Profil",
+    "place": {
+      "key": "Taste {{number}}",
+      "dial": "Dial {{number}}",
+      "infobar": "Infoleiste"
+    },
+    "parts": {
+      "longPress": "Lang drücken",
+      "doublePress": "Doppeldruck",
+      "turnLeft": "Links drehen",
+      "turnRight": "Rechts drehen",
+      "stack": "Stapel",
+      "step": "Schritt"
+    }
   }
 }

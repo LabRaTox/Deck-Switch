@@ -14,6 +14,8 @@ Geometrie deines Geräts, rechts die Eigenschaften der ausgewählten Position.
 * Ein Rechtsklick auf eine Kachel öffnet ein Menü mit *Kopieren*,
   *Ausschneiden*, *Einfügen* und *Löschen*. Einfügen geht nur, wenn die
   kopierte Aktion zum Platz passt, also auf eine Taste oder einen Dial.
+  `Strg+C`, `Strg+X`, `Strg+V` und `Entf` tun dasselbe für die ausgewählte
+  Kachel.
 * Die Kachelvorschau kommt aus dem Backend. Sie zeigt genau das, was auf dem
   Gerät steht.
 
@@ -23,6 +25,31 @@ funktionieren, tragen den Hinweis *Nur Tasten* oder *Nur Dials*. Ein Klick
 auf den Kopf eines Plugins klappt seine Gruppe zu. Die Reihenfolge der
 Plugins änderst du, indem du am Griff ⠿ im Kopf ziehst. Während einer Suche
 ist der Griff ausgeblendet.
+
+### Rückgängig und Wiederholen
+
+`Strg+Z` nimmt die letzte Änderung zurück, `Strg+Umschalt+Z` oder `Strg+Y`
+holt sie wieder. Die Pfeile über dem Deck tun dasselbe, ihr Hinweistext nennt
+die Änderung. Das gilt für Belegungen, Seiten (anlegen, löschen, umbenennen,
+verschieben) und Hintergrundbilder. Der Editor springt an die Stelle, an der
+sich etwas ändert. Zügiges Tippen zählt als ein Schritt.
+
+Eine gelöschte Seite kommt mit ihren Unterseiten zurück und mit den Tasten,
+die dorthin führten.
+
+Der Verlauf fasst 100 Schritte und reicht bis zum Schließen des Fensters. Wer
+eine Sicherung einspielt oder ein Profil importiert, leert ihn. Einstellungen,
+Deckgrößen und gelöschte Profile gehören nicht dazu, dafür gibt es die
+Sicherungen. In einem Textfeld gilt `Strg+Z` dem Text.
+
+### Eine Taste finden
+
+`Strg+F` oder die Lupe über dem Deck durchsucht alle Seiten und alle Profile:
+Beschriftungen, Aktionen und Plugins, Einstellungen wie Adressen oder
+Programme und die Namen von Seiten und Profilen. Zweitbelegungen, Schritte
+einer Multi-Aktion und Dial-Stapel zählen mit. Mit den Pfeiltasten wählst du,
+`Enter` springt zur Taste. Zeigt kein Deck das Profil, wechselt eines
+dorthin. Der Treffer sagt vorher, welches. Kennwortfelder bleiben außen vor.
 
 ## Seiten und Ordner
 

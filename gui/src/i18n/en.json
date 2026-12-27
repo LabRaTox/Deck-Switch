@@ -345,6 +345,23 @@
     "youtubeWaiting": "Waiting for confirmation at Google …",
     "saveOnClose": "Apply the changes to these settings?"
   },
+  "discover": {
+    "tab": "Discover",
+    "loading": "Loading the store …",
+    "empty": "The store has nothing to show right now. Your plugins are in the tabs next to this one.",
+    "fresh": "New",
+    "updated": "Recently updated",
+    "rated": "Top rated",
+    "back": "Back",
+    "forward": "Forward",
+    "installed": "Installed",
+    "update": "Update",
+    "newest": "New in the store",
+    "popular": "Popular right now",
+    "downloads": "Downloaded {{count}}× in {{days}} days",
+    "categories": "Categories",
+    "details": "Learn more"
+  },
   "settings": {
     "title": "Settings",
     "language": "Language",
@@ -674,8 +691,7 @@
     "ratingYours": "your rating",
     "ratingDownNeedsReason": "For a thumbs down, please add a short note on what is wrong.",
     "ratingOwn": "You cannot rate your own plugin.",
-    "updatesAvailable": "{{count}} update available",
-    "updatesAvailable_other": "{{count}} updates available",
+    "updatesAvailable": "Updates available",
     "updateAll": "Update all",
     "updatedAll": "{{count}} plugin updated",
     "updatedAll_other": "{{count}} plugins updated",
@@ -738,5 +754,82 @@
     "released_other": "{{count}} keys released",
     "none": "None yet. Any key or dial can be released in the inspector.",
     "noDescription": "no description"
+  },
+  "update": {
+    "available": "DECK//SWITCH {{version}} is available",
+    "installed": "Version {{version}} is installed.",
+    "whatsNew": "What is new?",
+    "later": "Later",
+    "install": "Install now",
+    "onGithub": "View on GitHub",
+    "checkout": "This installation runs from a git checkout and is updated with git.",
+    "other": "This installation cannot update itself.",
+    "preparing": "Preparing the update …",
+    "running": "Installing DECK//SWITCH {{version}} …",
+    "runningHint": "The deck goes dark for a moment, and this window restarts afterwards. Your settings stay. If a password is needed, the system asks for it.",
+    "failed": "The update to {{version}} did not work",
+    "log": "Log: {{path}}",
+    "retry": "Try again",
+    "dismiss": "Close",
+    "done": "DECK//SWITCH is now on version {{version}}",
+    "restartBackend": "Version {{version}} is installed",
+    "restartBackendHint": "The backend does not run as a service and is still on the old version. Quit it from the tray icon and open DECK//SWITCH again.",
+    "restartWindow": "This window still shows the old version",
+    "restartWindowHint": "After restarting the window it matches the installed version {{version}}.",
+    "restart": "Restart the window",
+    "title": "Updates",
+    "auto": "Check for new versions",
+    "autoHint": "Asks GitHub twice a day. Nothing is installed until you confirm it.",
+    "check": "Check now",
+    "checking": "Checking …",
+    "upToDate": "Version {{version}} is up to date.",
+    "button": "Update available",
+    "installHint": "While installing, the deck goes dark for a moment, then this window restarts. Your settings stay. If a password is needed, the system asks for it."
+  },
+  "history": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "undoEmpty": "Nothing to undo",
+    "redoEmpty": "Nothing to redo",
+    "gone": "This page no longer exists.",
+    "labels": {
+      "slot": "assignment changed",
+      "slotMoved": "assignment moved",
+      "pageCreated": "page added",
+      "pageDeleted": "page deleted",
+      "pageRenamed": "page renamed",
+      "pageMoved": "page moved",
+      "wallpaper": "background image changed"
+    }
+  },
+  "shortcuts": {
+    "undo": "Ctrl+Z",
+    "redo": "Ctrl+Shift+Z",
+    "search": "Ctrl+F",
+    "copy": "Ctrl+C",
+    "cut": "Ctrl+X",
+    "paste": "Ctrl+V",
+    "delete": "Del"
+  },
+  "keySearch": {
+    "title": "Find a key",
+    "placeholder": "Label, action or setting",
+    "hint": "Searches all pages and all profiles. Pick with the arrow keys, Enter jumps to the key.",
+    "none": "No key found.",
+    "more": "{{shown}} of {{count}} matches. Another word narrows them down.",
+    "switches": "{{deck}} switches its profile",
+    "place": {
+      "key": "Key {{number}}",
+      "dial": "Dial {{number}}",
+      "infobar": "Info bar"
+    },
+    "parts": {
+      "longPress": "Long press",
+      "doublePress": "Double press",
+      "turnLeft": "Turn left",
+      "turnRight": "Turn right",
+      "stack": "Stack",
+      "step": "Step"
+    }
   }
 }

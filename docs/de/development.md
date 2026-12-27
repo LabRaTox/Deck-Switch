@@ -32,7 +32,9 @@ backend/
                          Eingabe (uinput), Medien (MPRIS), Desktop (KDE),
                          Soundboard, Overlay, globale Kurzbefehle,
                          automatischer Profilwechsel, Programmliste,
-                         Sitzungserkennung, Portal, Sicherung, Plugin-Store
+                         Sitzungserkennung, Portal, Sicherung, Plugin-Store,
+                         Benachrichtigungen, Updates der Anwendung
+    scripts/update.sh    installiert eine neue Version, läuft als eigene Unit
     web/netdeck.html     die Seite, die ein Netz-Gast im Browser bekommt
   plugins/               Mitgelieferte Plugins, technisch ganz normale
     audio/ system/ streamdeck/ multi/ sound/ iconset-tabler/
@@ -66,6 +68,7 @@ angeschlossene Decks sind damit zwei Sitzungen auf denselben Plugins.
 | `~/.local/share/deckswitch/wallpapers/` | Touchstrip-Hintergründe (800 × 100) |
 | `~/.local/share/deckswitch/plugins/` | nachinstallierte Plugins |
 | `~/.local/share/deckswitch/app/` | die Anwendung selbst nach der Installation mit einem Befehl |
+| `~/.local/share/deckswitch/update/` | Stand und Protokoll des letzten Updates |
 | `~/.local/share/deckswitch/deckswitch.log` | Log des Backends |
 | `~/.cache/deckswitch/fensterstart` | wie das Fenster auf diesem System startet ([setup.md](setup.md#wenn-das-fenster-nicht-aufgeht)) |
 | `~/.config/systemd/user/deckswitch.service` | Dienst für den Start beim Anmelden, nur im Checkout oder nach der Installation mit einem Befehl (das Paket bringt einen eigenen mit) |

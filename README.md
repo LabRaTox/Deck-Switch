@@ -85,7 +85,8 @@ How to build one: [Writing plugins](docs/en/plugin-development.md).
 
 **Any distribution**, with one command. It fetches `uv` if needed, installs
 the newest release and asks for the password once, for system packages, the
-udev rule and the `input` group. Running it again updates, the settings stay.
+udev rule and the `input` group. New versions show up in the window and
+install with one click, the settings stay.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LabRaTox/Deck-Switch/main/scripts/get.sh | bash

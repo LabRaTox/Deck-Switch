@@ -889,14 +889,104 @@ input[type="checkbox"] {
 
 /* --- Brotkrume über dem Deck ------------------------------------------- */
 
+.editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px 7px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #17171b;
+}
+
+.editor-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.editor-tools .icon-btn {
+  width: 28px;
+  height: 26px;
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  background: none;
+  color: var(--text-dim);
+  cursor: default;
+}
+
+/* Der Inhalt des Dialogs scrollt und schnitte den Fokusrahmen sonst ab. */
+.key-search {
+  margin: 3px;
+}
+
+.key-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key-hit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.key-hit.marked {
+  border-color: var(--accent);
+  background: #ffffff0a;
+}
+
+.key-hit-text,
+.key-hit-place {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.key-hit-text {
+  flex: 1;
+}
+
+.key-hit-text > *,
+.key-hit-place > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.key-hit small {
+  color: var(--text-dim);
+}
+
+.key-hit small.key-hit-match {
+  color: var(--accent);
+}
+
+.key-hit-place {
+  max-width: 45%;
+  font-size: 12px;
+  text-align: right;
+}
+
 .crumbs {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--border);
-  background: #17171b;
   font-size: 12px;
 }
 
@@ -1596,6 +1686,10 @@ input[type="checkbox"] {
   gap: 16px;
 }
 
+.page-view[hidden] {
+  display: none;
+}
+
 .about-view .settings-card {
   max-width: 980px;
 }
@@ -1866,6 +1960,57 @@ input[type="checkbox"] {
   flex-direction: column;
   gap: 12px;
   max-width: 620px;
+}
+
+/* Einstellungen: links das Menü, rechts die Karten. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* Überschrift und Menü bleiben beim Scrollen gemeinsam stehen. */
+.settings-side {
+  position: sticky;
+  top: 0;
+}
+
+.settings-side h2 {
+  margin: 0 0 16px;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.settings-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Nach dem Sprung steht die Karte auf einer Höhe mit dem Menü. */
+.settings-cards > .settings-card {
+  scroll-margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-side {
+    position: static;
+  }
+
+  .settings-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }
 
 /* Der Griff im Gruppenkopf der Aktionsbibliothek. Kleiner als in einer
@@ -2460,6 +2605,75 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
+/* ------------------------------------------------------ Update der Anwendung */
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--accent);
+  font-size: 13px;
+}
+
+.update-banner.failed {
+  background: #3a1416;
+  border-bottom-color: #7f1d1d;
+}
+
+.update-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.update-text small {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.update-button {
+  align-self: center;
+  margin-left: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.update-button:hover {
+  filter: brightness(1.1);
+}
+
+.update-error {
+  flex: 1;
+}
+
+.update-notes {
+  line-height: 1.55;
+}
+
+.update-notes h4 {
+  margin: 10px 0 4px;
+}
+
+.update-notes ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.update-notes p {
+  margin: 0 0 6px;
+}
+
 /* ------------------------------------------------------ Kontextmenü */
 
 .context-menu {
@@ -2487,6 +2701,19 @@ input[type="checkbox"] {
   padding: 7px 10px;
   border-radius: 6px;
   cursor: pointer;
+}
+
+.context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.context-menu kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.6;
 }
 
 .context-menu button:hover:not(:disabled) {
@@ -3849,4 +4076,274 @@ input[type="checkbox"] {
 }
 .ki-liste .hint {
   margin: 0;
+}
+
+/* ------------------------------------------------------------- Discover */
+
+.discover {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.discover h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.discover-row {
+  position: relative;
+}
+
+.discover-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 348px;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.discover-track::-webkit-scrollbar {
+  display: none;
+}
+
+.discover-track.fade {
+  mask-image: linear-gradient(to left, transparent, #000 90px);
+}
+
+.discover-arrow {
+  position: absolute;
+  top: 70px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.discover-arrow:hover {
+  border-color: var(--accent);
+}
+
+.discover-arrow.left {
+  left: 8px;
+}
+
+.discover-arrow.right {
+  right: 8px;
+}
+
+.discover-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+.discover-tile:focus-visible {
+  outline: none;
+}
+
+.discover-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 174px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--bg-sunken));
+}
+
+.discover-tile:hover .discover-cover,
+.discover-tile:focus-visible .discover-cover {
+  border-color: var(--accent);
+}
+
+.discover-cover img.backdrop,
+.discover-cover img.shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.discover-cover img.backdrop {
+  object-fit: cover;
+  transform: scale(1.2);
+  filter: blur(22px) saturate(1.6);
+}
+
+.discover-cover img.shot {
+  object-fit: contain;
+}
+
+.discover-cover img.shot.tall {
+  object-fit: cover;
+  object-position: top;
+}
+
+.discover-info {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+
+.discover-icon {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--bg-sunken);
+}
+
+.discover-icon.placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.discover-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.discover-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discover-text strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.discover-text .discover-meta {
+  line-height: 20px;
+}
+
+.discover-meta .tag-store {
+  margin-left: 8px;
+  padding-block: 0;
+}
+
+.discover-votes {
+  margin-left: 8px;
+}
+
+.discover-votes svg {
+  vertical-align: -2px;
+}
+
+.discover-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.discover-categories button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-raised);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.discover-categories button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.discover-banner {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) 3fr;
+  overflow: hidden;
+  min-height: 300px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-raised);
+}
+
+.discover-banner .discover-cover {
+  order: 1;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}
+
+.discover-banner-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 24px 28px;
+}
+
+.discover-banner-label {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.discover-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.discover-banner-title h3 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 24px;
+}
+
+.discover-banner-text p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .discover-banner {
+    grid-template-columns: 1fr;
+  }
+
+  .discover-banner .discover-cover {
+    order: 0;
+    height: 220px;
+  }
 }

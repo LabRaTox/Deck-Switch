@@ -14,6 +14,7 @@ Aufruf:
 import _wache  # bricht ab, statt in die echte Config zu schreiben
 _wache.sichere_umgebung()
 
+import copy
 import json
 import pathlib
 import re
@@ -55,6 +56,9 @@ def pruefe_mechanismus():
     check("Deutsch als Vorgabe", deutsch == "'spectacle' ist nicht installiert", deutsch)
     check("der Text kennt seinen Schlüssel", deutsch.code == "desktop.nicht_installiert")
     check("und seine Werte", deutsch.werte == {"programm": "spectacle"})
+    kopie = copy.deepcopy(deutsch)
+    check("lässt sich kopieren", (kopie, kopie.code, kopie.werte)
+          == (deutsch, deutsch.code, deutsch.werte))
     sprache_auf("en")
     englisch = texte.t("desktop.nicht_installiert", programm="spectacle")
     check("Englisch nach Umschalten", englisch == "'spectacle' is not installed", englisch)
@@ -118,6 +122,7 @@ def pruefe_vollstaendigkeit():
     for datei in KERN.rglob("*.py"):
         benutzt |= set(re.findall(r'texte\.t\(\s*"([^"]+)"', datei.read_text()))
         benutzt |= set(re.findall(r'"(desktop\.fenster\.[a-z_]+)"', datei.read_text()))
+        benutzt |= set(re.findall(r'"(update\.error_[a-z_]+)"', datei.read_text()))
     for datei in (KERN / "web").glob("*.html"):
         benutzt |= set(re.findall(r"\{\{[TJ]:([a-z_.]+)\}\}", datei.read_text()))
     fehlt = sorted(benutzt - set(de))

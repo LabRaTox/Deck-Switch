@@ -33,6 +33,7 @@ import type {
   StoreUploadResult,
   StoreWarnung,
   TouchWallpaper,
+  UpdateStatus,
   WallpaperEntry,
 } from "../types";
 import i18n from "../i18n";
@@ -157,7 +158,7 @@ export const api = {
    * älter als das, was inzwischen am Gerät oder von einem anderen Fenster
    * aus passiert ist — das würde sonst stillschweigend überschrieben.
    */
-  patchAppSettings: (patch: { language?: string }) =>
+  patchAppSettings: (patch: { language?: string; update_check?: boolean }) =>
     request<AppSettings>("/api/config/app", {
       method: "PATCH",
       body: JSON.stringify(patch),
@@ -320,6 +321,19 @@ export const api = {
 
   // -- Autostart ----------------------------------------------------------
 
+  update: () => request<UpdateStatus>("/api/update"),
+
+  checkUpdate: () => request<UpdateStatus>("/api/update/check", { method: "POST" }),
+
+  /** Kehrt zurück, sobald die Installation läuft. Danach startet das Backend neu. */
+  installUpdate: (version: string) =>
+    request<UpdateStatus>("/api/update/install", {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    }),
+
+  dismissUpdate: () => request<UpdateStatus>("/api/update/dismiss", { method: "POST" }),
+
   autostart: () => request<AutostartStatus>("/api/autostart"),
 
   /** Wirkt erst beim nächsten Login — der laufende Dienst bleibt unberührt. */
@@ -366,6 +380,13 @@ export const api = {
   deletePage: (pageId: string) =>
     request<{ deleted: string[] }>(withDeck(`/api/pages/${pageId}`), {
       method: "DELETE",
+    }),
+
+  /** Holt gelöschte Seiten mit ihren alten Kennungen zurück. */
+  restorePages: (pageId: string, pages: Page[]) =>
+    request<{ pages: Record<string, Page> }>(withDeck("/api/pages/restore"), {
+      method: "POST",
+      body: JSON.stringify({ page_id: pageId, pages }),
     }),
 
   navigate: (pageId: string) =>
@@ -420,8 +441,10 @@ export const api = {
     `${API_BASE}/api/plugins/${pluginId}/icon?v=${encodeURIComponent(version)}`,
 
   /** Bild aus der Detailansicht — angesprochen über die Position. */
-  pluginScreenshotUrl: (pluginId: string, index: number, version = "") =>
-    `${API_BASE}/api/plugins/${pluginId}/screenshot/${index}?v=${encodeURIComponent(version)}`,
+  pluginScreenshotUrl: (pluginId: string, index: number, version: string, language: string) =>
+    `${API_BASE}/api/plugins/${pluginId}/screenshot/${index}?v=${encodeURIComponent(
+      version,
+    )}&language=${encodeURIComponent(language)}`,
 
   /**
    * Symbol eines Plugins, das nur im Store liegt.
@@ -434,10 +457,10 @@ export const api = {
     `${API_BASE}/api/store/plugins/${encodeURIComponent(slug)}/${encodeURIComponent(version)}/icon`,
 
   /** Bild aus der Store-Detailansicht — angesprochen über die Position. */
-  storeScreenshotUrl: (slug: string, version: string, index: number) =>
+  storeScreenshotUrl: (slug: string, version: string, index: number, language: string) =>
     `${API_BASE}/api/store/plugins/${encodeURIComponent(slug)}/${encodeURIComponent(
       version,
-    )}/screenshot/${index}`,
+    )}/screenshot/${index}?language=${encodeURIComponent(language)}`,
 
   /**
    * Auswahlliste eines Feldes. ``context`` sind die übrigen Einstellungen
@@ -533,6 +556,10 @@ export const api = {
     request<{ count: number; plugins: StorePlugin[] }>(
       `/api/store/catalog?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`,
     ),
+
+  /** Was in den letzten Wochen am meisten geladen wurde. */
+  storePopular: () =>
+    request<{ days: number; plugins: { slug: string; recent: number }[] }>("/api/store/popular"),
 
   storePlugin: (slug: string) =>
     request<StorePlugin>(`/api/store/plugins/${encodeURIComponent(slug)}`),

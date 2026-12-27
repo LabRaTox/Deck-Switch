@@ -574,6 +574,10 @@ class AppSettings(BaseModel):
         log.warning("Port %r für %s ungültig, nehme %s", wert, info.field_name, standard)
         return standard
 
+    #: Selbsttätig nach neuen Fassungen der Anwendung suchen. Installiert wird
+    #: auch damit nur auf Knopfdruck.
+    update_check: bool = True
+
     #: Vom User festgelegte Reihenfolge der Plugins (IDs). Was hier fehlt —
     #: etwa ein frisch installiertes Plugin — wird hinten angehängt.
     plugin_order: list[str] = Field(default_factory=list)

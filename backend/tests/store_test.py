@@ -116,12 +116,14 @@ def baue_plugin(wurzel: Path, slug: str, version: str = "1.0.0") -> Path:
             # Zwei Einträge, von denen einer keiner ist: Der Katalog soll
             # das SVG aussortieren, nicht die App damit umgehen müssen.
             "screenshots": ["screenshots/deck.png", "boese.svg"],
+            "screenshots_i18n": {"en": ["screenshots/deck-en.png"]},
         }),
         encoding="utf-8",
     )
     (ordner / "icon.png").write_bytes(PNG)
     (ordner / "screenshots").mkdir(exist_ok=True)
     (ordner / "screenshots" / "deck.png").write_bytes(PNG)
+    (ordner / "screenshots" / "deck-en.png").write_bytes(PNG + b"\0")
     (ordner / "boese.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
         encoding="utf-8",
@@ -257,6 +259,10 @@ def main() -> None:
             check("und unverändert", daten == PNG)
             check("ein Screenshot ebenso",
                   store.bild(slug, "1.0.0", "screenshot", 0)[0] == PNG)
+            check("the English image comes for English",
+                  store.bild(slug, "1.0.0", "screenshot", 0, "en")[0] == PNG + b"\0")
+            check("a language without images falls back",
+                  store.bild(slug, "1.0.0", "screenshot", 0, "fr")[0] == PNG)
             check("nach einer Stelle, die es nicht gibt, wird nicht gefragt",
                   _wirft(lambda: store.bild(slug, "1.0.0", "screenshot", 7), store.StoreError))
             check("und keine Adresse außerhalb des Stores",

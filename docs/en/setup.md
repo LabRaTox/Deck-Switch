@@ -15,7 +15,10 @@ Rust and no compiler, the window and the interface come finished with the
 release. It asks for your password once, for everything that needs root:
 missing system packages, the udev rule and the `input` group. After that the
 backend runs, now and at every login, and DECK//SWITCH is in the application
-menu. Run the same command again to update, the settings stay.
+menu.
+
+The window offers new versions on its own, see [Updates](#updates). Running the
+same command again updates as well, the settings stay.
 
 The menu entry *Help* in the window leads to the repository, the Discord
 community and the *About* page with the version.
@@ -71,7 +74,8 @@ the actions *Hotkey* and *Type text*:
 sudo usermod -aG input "$USER"
 ```
 
-To update, download the new package file and install it the same way. Building
+The window offers new versions on its own, see [Updates](#updates). By hand it
+works too: download the new package file and install it the same way. Building
 it yourself works too, the library has to be there for that as well:
 
 ```sh
@@ -79,6 +83,23 @@ git clone https://github.com/LabRaTox/Deck-Switch.git
 cd Deck-Switch/packaging/aur
 makepkg -si
 ```
+
+## Updates
+
+DECK//SWITCH asks GitHub for the newest release shortly after it starts and
+every twelve hours after that. If there is one, you get a notification, and the
+button **Update available** appears next to *Help*. It shows what is new. Nothing is installed until you press **Install now**.
+The deck goes dark for a moment, then the window restarts on its own. Your
+settings stay.
+
+| Installation | What an update does |
+| --- | --- |
+| with one command | runs the same installer again. If the new version does not start, the old one comes back |
+| Arch package | checks the package of the release against its SHA-256 and installs it with pacman, the system asks for your password |
+| git checkout | only tells you, updating is up to git |
+
+*Settings → Updates* switches the search off or starts it by hand. The log of
+the last installation is in `~/.local/share/deckswitch/update/update.log`.
 
 ## From the repository
 

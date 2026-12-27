@@ -121,9 +121,19 @@ from the action library. On a key that already has it, the inspector says
 the same way: they disappear, except the one already chosen, which stays
 marked "(has no effect in this session)".
 
+## The start page
+
+*Plugins* opens with the *Discover* tab. Below the search field are the
+categories, a click jumps to the matching list. Under them the newest plugin
+of the store stands in large. The rows show what is new, what was downloaded
+most in the last 30 days, what was updated recently and, once there are
+ratings, what is rated best. The arrows at the
+edges page on, a click on a tile opens the detail page. The search field looks
+through every type at once here.
+
 ## The plugin list
 
-Under *Plugins* the installed plugins and the tiles from the store sit in one
+In the other tabs the installed plugins and the tiles from the store sit in one
 list. At the top you choose the type (*Plugins*, *Icons*, *Screensavers*,
 *Wallpapers*), on the left a category, *All* or *Installed*. The numbers next
 to them count what the search field (*Search plugins*) leaves over, so you see

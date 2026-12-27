@@ -36,6 +36,8 @@ EVT_PLUGIN_ERROR = "plugin_error"
 EVT_PLUGIN_STATE = "plugin_state"
 EVT_KEY_PREVIEW = "key_preview"
 EVT_INSTALL_REQUEST = "install_request"
+#: Eine neue Fassung der Anwendung liegt bereit, oder die Suche ergab nichts.
+EVT_UPDATE = "update"
 EVT_LOG = "log"
 
 

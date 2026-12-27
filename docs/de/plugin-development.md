@@ -39,6 +39,21 @@ Bildschirmfotos müssen PNG, JPEG oder WebP sein, SVG geht hier nicht. Mit
 mehr als drei Einträgen ist das Manifest ungültig, und das Plugin lädt
 nicht.
 
+Steht auf deinen Bildern Text, kannst du je Sprache einen eigenen Satz
+mitgeben:
+
+```json
+{
+  "screenshots": ["screenshots/deck.png"],
+  "screenshots_i18n": { "en": ["screenshots/deck-en.png"] }
+}
+```
+
+Die Liste ersetzt `screenshots` für diese Sprache, auch hier mit höchstens
+drei Bildern. Jede andere Sprache zeigt `screenshots`, und ebenso machen es
+Fassungen von DECK//SWITCH, die das Feld nicht kennen. Füll `screenshots`
+deshalb immer aus.
+
 ## Action-Plugin
 
 Ein minimales Beispiel: ein Plugin mit einer Aktion, die einen Zähler
