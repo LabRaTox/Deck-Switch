@@ -47,6 +47,6 @@ pkgbase = deckswitch
 	optdepends = kscreen-doctor: Bildschirme an- und ausschalten
 	optdepends = noto-fonts: Schriften für Tastenbeschriftungen
 	source = deckswitch-1.5.0.tar.gz::https://github.com/LabRaTox/Deck-Switch/archive/refs/tags/v1.5.0.tar.gz
-	sha256sums = 80eb81cd5d73f456dd2cc6706173b7d2eaa2f3dd659a5a1cbb8c7a4f1db3c1ad
+	sha256sums = a8fc30d87f6e5672c186f9dc801afed10d4a2ad5a098b83940a91d919c84837a
 
 pkgname = deckswitch
