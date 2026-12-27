@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Each deck remembers its open page across a restart, separately for every
+  profile. If the page no longer exists, the deck starts on the first one
+
+### Changed
+
+- Libraries of the window updated
+
+### Fixed
+
+- Plugin descriptions show their paragraphs instead of one block of text
+
 ## 1.4.5 · 8 December 2026
 
 ### New
