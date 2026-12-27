@@ -678,6 +678,7 @@
     },
     "dropHere": "Archiv hierher ziehen",
     "dropOrClick": "oder klicken, um eine Datei zu wählen",
+    "totalDownloads": "insgesamt {{count}}× geladen",
     "submitFormats": "Erlaubte Formate: ZIP, TAR, tar.gz oder tgz",
     "versions": "Fassungen",
     "rating": "Bewertung",

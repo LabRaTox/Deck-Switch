@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Downloads on a plugin's page count every version. The number was that of the
+  latest version only and started at zero with each release. The list of your
+  own plugins shows the total as well
+
 ## 1.5.0 · 27 December 2026
 
 ### New

@@ -678,6 +678,7 @@
     },
     "dropHere": "Drop an archive here",
     "dropOrClick": "or click to choose a file",
+    "totalDownloads": "downloaded {{count}}× in total",
     "submitFormats": "Allowed formats: ZIP, TAR, tar.gz or tgz",
     "versions": "Versions",
     "rating": "Rating",

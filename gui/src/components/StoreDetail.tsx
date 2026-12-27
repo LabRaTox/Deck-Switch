@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { abhaengigkeitenText } from "../lib/abhaengigkeiten";
+import { downloadsGesamt } from "../lib/downloads";
 import { imagesFor } from "../lib/images";
 import type { StorePlugin } from "../types";
 import { Bewertung } from "./Bewertung";
@@ -86,6 +87,7 @@ export function StoreDetail({
     neueste.screenshot_urls_i18n,
   );
   const fassungen = plugin.versions ?? [];
+  const downloads = downloadsGesamt(fassungen);
 
   const angaben: Angaben = {
     type: t(`plugins.types.${plugin.kind}`),
@@ -93,7 +95,7 @@ export function StoreDetail({
     version: neueste.version,
     author: plugin.author,
     license: plugin.license,
-    downloads: String(neueste.downloads),
+    downloads: downloads === null ? null : String(downloads),
     released: new Date(neueste.released_at).toLocaleDateString(),
     size: `${Math.max(1, Math.round(neueste.size / 1024))} KB`,
     minApp: neueste.min_app_version,

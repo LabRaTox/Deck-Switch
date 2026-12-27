@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { localized } from "../i18n";
 import { abhaengigkeitenText } from "../lib/abhaengigkeiten";
+import { downloadsGesamt } from "../lib/downloads";
 import { imagesFor } from "../lib/images";
 import type { PluginInfo, StorePlugin } from "../types";
 import { Bewertung } from "./Bewertung";
@@ -58,13 +59,29 @@ export function PluginDetail({
   // hier Angaben einer anderen Fassung.
   const imStore = storeEintrag?.latest.version === manifest.version ? storeEintrag.latest : null;
 
+  // Im Katalog steht nur die neueste Fassung, in der Einzelantwort stehen
+  // alle. Kommt sie nicht, fehlt nur diese eine Zeile.
+  const imKatalog = Boolean(storeEintrag);
+  const [downloads, setDownloads] = useState<number | null>(null);
+  useEffect(() => {
+    if (!imKatalog) return;
+    let abgebrochen = false;
+    api
+      .storePlugin(plugin.id)
+      .then((daten) => !abgebrochen && setDownloads(downloadsGesamt(daten.versions)))
+      .catch(() => !abgebrochen && setDownloads(null));
+    return () => {
+      abgebrochen = true;
+    };
+  }, [plugin.id, imKatalog]);
+
   const angaben: Angaben = {
     type: t(`plugins.types.${manifest.type}`),
     category: t(`plugins.categories.${manifest.category ?? "other"}`),
     version: manifest.version,
     author: manifest.author || null,
     license: manifest.license || null,
-    downloads: storeEintrag ? String(storeEintrag.latest.downloads) : null,
+    downloads: downloads === null ? null : String(downloads),
     released: imStore ? new Date(imStore.released_at).toLocaleDateString() : null,
     size: imStore ? `${Math.max(1, Math.round(imStore.size / 1024))} KB` : null,
     minApp: imStore?.min_app_version ?? null,

@@ -201,7 +201,13 @@ function Fassungen({
     <>
       <div className="store-meine-kopf">
         <strong>{plugin.name}</strong>
-        <span className="hint">{plugin.slug}</span>
+        <span className="hint">
+          {plugin.slug}
+          {plugin.versions.length > 0 &&
+            ` · ${t("store.totalDownloads", {
+              count: plugin.versions.reduce((summe, v) => summe + v.downloadCount, 0),
+            })}`}
+        </span>
         {plugin.removedAt ? (
           <span className="zustand blocked">{t("store.mineBlocked")}</span>
         ) : (
