@@ -190,7 +190,13 @@ class Deck:
         self._swipe_last_at = 0.0
         self._swipe_blocked_until = 0.0
 
-        self.current_page_id_value = self.profile.root_page().id
+        # Weiter auf der Seite, die vor dem Beenden offen war, sofern es sie
+        # noch gibt.
+        profile = self.profile
+        gemerkt = runtime.page_state.page(self.key, profile.id)
+        self.current_page_id_value = (
+            gemerkt if gemerkt in profile.pages else profile.root_page().id
+        )
 
     def __repr__(self) -> str:  # pragma: no cover - nur fürs Log
         return f"<Deck {self.label!r} serial={self.binding.serial!r}>"
@@ -349,9 +355,21 @@ class Deck:
             self.runtime.notify("warning", texte.t("deck.seite_existiert_nicht", page_id=page_id))
             return
         self.current_page_id_value = page_id
+        self.remember_page()
         self._contexts.clear()
         self._mark_all_dirty()
         self.runtime.bus.publish(ev.EVT_PAGE_CHANGED, page_id=page_id, deck=self.key)
+
+    def remember_page(self) -> None:
+        """Hält die offene Seite für den nächsten Start fest."""
+        config = self.runtime.config
+        self.runtime.page_state.remember(
+            self.key,
+            self.profile.id,
+            self.current_page_id_value,
+            decks={bindungs_key(binding) for binding in config.decks.values()},
+            profile=config.profiles,
+        )
 
     def navigate_home(self) -> None:
         self.navigate(self.profile.root_page().id)
@@ -2153,6 +2171,7 @@ class Deck:
         self.pruefe_ketten()
         if self.current_page_id_value not in profile.pages:
             self.current_page_id_value = profile.root_page().id
+        self.remember_page()
         self._contexts.clear()
         self._wallpaper_cache.clear()
         # Ein Dial-Stack kann kürzer geworden sein — dann zeigte der gemerkte

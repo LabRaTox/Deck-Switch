@@ -118,6 +118,9 @@ PACKAGED_UNIT: Path = Path("/usr/lib/systemd/user/deckswitch.service")
 
 LOG_FILE: Path = DATA_DIR / "deckswitch.log"
 
+#: Zuletzt offene Seite je Deck und Profil.
+PAGE_STATE_FILE: Path = DATA_DIR / "pages.json"
+
 #: Frühere Stände der Konfiguration. Eine Belegung ist Handarbeit und steht
 #: in genau einer Datei — vor jedem Überschreiben wandert eine Kopie hierhin.
 BACKUP_DIR: Path = DATA_DIR / "backups"

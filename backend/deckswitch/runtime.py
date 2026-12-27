@@ -41,6 +41,7 @@ from .virtualdeck import NETWORK_DECK_TYPE
 from .virtualdeck import VirtualDevice
 from .deck import PLATZHALTER_KEY, Deck, bindungs_key
 from .events import EventBus, beende_tasks, im_loop
+from .page_state import PageState
 from .plugins.base import Services, SlotContext
 from .plugins.loader import PluginRegistry
 from .services.audio import AudioService
@@ -73,6 +74,8 @@ class Runtime:
         self.bus = EventBus()
         self.store = ConfigStore(config_path)
         self.config: Config = self.store.config
+        #: Welche Seite je Deck zuletzt offen war.
+        self.page_state = PageState()
         # Texte für die Oberfläche folgen der eingestellten Sprache. Gelesen
         # wird bei jedem Text neu, damit ein Wechsel sofort gilt.
         texte.verbinde_sprache(lambda: self.config.app.language)
@@ -156,6 +159,7 @@ class Runtime:
         self.desktop.bind_session(self.session, self._loop)
 
         self.config.ensure_decks()
+        self.page_state.load()
         self._sync_decks()
         self.load_plugins()
 
@@ -578,6 +582,8 @@ class Runtime:
         # verschiedene Werte, und genau so ist es gemeint.
         self.config.decks[deck.binding.serial] = deck.binding
         self.decks[deck.key] = deck
+        # Der Platzhalter heißt ab hier anders, seine Seite zieht mit um.
+        deck.remember_page()
         return deck
 
     def _new_deck(self, serial: str, deck_type: str) -> Deck:
