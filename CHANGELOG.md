@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- The window follows when the brightness is changed by scrolling over the tray
+  icon or with the *Brightness* action
 - Downloads on a plugin's page count every version. The number was that of the
   latest version only and started at zero with each release. The list of your
   own plugins shows the total as well

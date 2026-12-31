@@ -174,10 +174,7 @@ async def _start_tray(runtime: Runtime, url: str, stopping: asyncio.Event):
     def brightness(step: int) -> None:
         # Die Helligkeit des Decks, nicht die Vorlage für neue Geräte.
         deck = runtime.primary
-        settings = deck.settings
-        settings.brightness = max(5, min(100, settings.brightness + step))
-        deck.device.set_brightness(settings.brightness)
-        runtime.save_config()
+        deck.set_brightness(max(5, min(100, deck.settings.brightness + step)))
 
     tray = SystemTray(
         on_reconnect=reconnect,

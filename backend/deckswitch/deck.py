@@ -1373,6 +1373,16 @@ class Deck:
             self.device.set_brightness(self.settings.brightness)
             self._publish_state(dimmed=False)
 
+    def set_brightness(self, percent: int) -> None:
+        """Ändert die Helligkeit und sagt es allen: Gerät, Kacheln, Fenster."""
+        self.settings.brightness = percent
+        self.device.set_brightness(percent)
+        self.runtime.save_config()
+        self.request_redraw()
+        self.runtime.bus.publish(
+            ev.EVT_CONFIG_CHANGED, reason="brightness", deck=self.key, brightness=percent
+        )
+
     def _publish_state(self, **extra: Any) -> None:
         self.runtime.bus.publish(ev.EVT_DEVICE_STATE, **{**self.as_dict(), **extra})
 
@@ -2287,6 +2297,9 @@ class DeckView:
     @property
     def device_settings(self) -> DeviceSettings:
         return self._deck.settings
+
+    def set_brightness(self, percent: int) -> None:
+        self._deck.set_brightness(percent)
 
     # Alles Übrige gehört der Runtime: Registry, Config, Fehler, Speichern.
     def __getattr__(self, name: str) -> Any:

@@ -654,10 +654,7 @@ def create_app(
         value: int = Body(..., embed=True), deck: str | None = None
     ) -> dict[str, Any]:
         session = runtime.deck(deck)
-        session.settings.brightness = max(0, min(100, value))
-        session.device.set_brightness(session.settings.brightness)
-        runtime.save_config()
-        runtime.bus.publish(ev.EVT_CONFIG_CHANGED, reason="brightness")
+        session.set_brightness(max(0, min(100, value)))
         return {"brightness": session.settings.brightness}
 
     @app.post("/api/device/reconnect")

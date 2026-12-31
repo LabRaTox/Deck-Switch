@@ -268,20 +268,13 @@ class StreamdeckPlugin(ActionPlugin):
         # Die Helligkeit gehört dem Deck, nicht der App: Zwei angeschlossene
         # Geräte dürfen unterschiedlich hell leuchten.
         runtime = ctx.services.runtime
-        settings = runtime.device_settings
-        settings.brightness = max(5, min(100, settings.brightness + delta))
-        runtime.device.set_brightness(settings.brightness)
-        runtime.save_config()
-        runtime.request_redraw()
+        aktuell = runtime.device_settings.brightness
+        runtime.set_brightness(max(5, min(100, aktuell + delta)))
 
     def _toggle_brightness(self, ctx) -> None:
         """Auf einer Taste: zwischen gedimmt und hell umschalten."""
         runtime = ctx.services.runtime
-        settings = runtime.device_settings
-        settings.brightness = 30 if settings.brightness > 40 else 80
-        runtime.device.set_brightness(settings.brightness)
-        runtime.save_config()
-        runtime.request_redraw()
+        runtime.set_brightness(30 if runtime.device_settings.brightness > 40 else 80)
 
 
 def _ordered_page_ids(profile) -> list[str]:

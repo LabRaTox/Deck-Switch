@@ -22,7 +22,6 @@ import type { BackendError, DeckInfo, DeviceInfo, PluginInfo, UpdateStatus } fro
 /** Config-Änderungen, bei denen sich an den Plugins nichts ändert. */
 const GRUENDE_OHNE_PLUGINS = new Set([
   "slot_changed",
-  "brightness",
   "page_created",
   "page_deleted",
   "page_moved",
@@ -129,6 +128,15 @@ export default function App() {
             const grund = String(event.data.reason ?? "");
             // Ohne Grund heißt: Die ganze Config wurde ersetzt.
             if (!grund) store.clearHistory();
+            if (grund === "brightness") {
+              // Der Wert steht in der Meldung. Ein Neuladen wartet auf eine
+              // Pause und zeigte ihn beim Scrollen erst am Ende.
+              store.uebernehmeHelligkeit(
+                String(event.data.deck ?? ""),
+                Number(event.data.brightness),
+              );
+              break;
+            }
             const seite = String(event.data.page_id ?? "");
             if (
               grund === "slot_changed" &&

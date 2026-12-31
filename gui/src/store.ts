@@ -92,6 +92,8 @@ interface StoreState {
   activeDeckInfo: () => DeckInfo | null;
   deckSettings: () => DeviceSettings | null;
   patchDeckSettings: (mutate: (settings: DeviceSettings) => DeviceSettings) => Promise<void>;
+  /** Helligkeit übernehmen, die am Gerät oder über das Leistensymbol geändert wurde. */
+  uebernehmeHelligkeit: (key: string, helligkeit: number) => void;
   renameDeck: (key: string, name: string) => Promise<void>;
   forgetDeck: (key: string) => Promise<void>;
   /** Legt ein virtuelles Deck an (Overlay statt Hardware). */
@@ -595,6 +597,25 @@ export const useStore = create<StoreState>((set, get) => ({
     } catch (error) {
       get().pushError(toError(error, "deck"));
     }
+  },
+
+  uebernehmeHelligkeit: (key, helligkeit) => {
+    const { config } = get();
+    const binding = config?.decks?.[key];
+    // Wird gerade am Regler gezogen, gilt der Regler.
+    if (!config || !binding || spuren.has(`deck|${key}`)) return;
+    if (binding.device.brightness === helligkeit) return;
+    // Ein Laden, das schon unterwegs ist, brächte sonst den alten Wert zurück.
+    geaendert();
+    set({
+      config: {
+        ...config,
+        decks: {
+          ...config.decks,
+          [key]: { ...binding, device: { ...binding.device, brightness: helligkeit } },
+        },
+      },
+    });
   },
 
   renameDeck: async (key, name) => {
