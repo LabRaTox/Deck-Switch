@@ -15,6 +15,9 @@
 
 - The interface opens in its own window only. `http://127.0.0.1:8770` no longer
   shows it in a browser. The network deck still works in the browser
+- The packages for Arch, Debian and Ubuntu start DECK//SWITCH at login from the
+  first time it is opened, like the one-line installation. The switch in the
+  settings turns it off. Existing installations stay as they are
 - The window uses the port from the configuration instead of always 8770
 
 ### Fixed

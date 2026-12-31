@@ -61,9 +61,16 @@ erreichbar() {
 
 if ! erreichbar; then
     # Die systemd-Unit ist der bessere Weg: Sie schreibt ins Journal und
-    # startet nach einem Absturz von selbst neu. Existiert sie, wird sie
-    # nur *gestartet* — „enable“ wäre eine Entscheidung des Benutzers, die
-    # hier niemand für ihn trifft.
+    # startet nach einem Absturz von selbst neu.
+    #
+    # Aus dem Paket und beim allerersten Öffnen wird sie auch gleich für jede
+    # Anmeldung eingeschaltet, so wie beim Installer. Erstes Öffnen heißt: Es
+    # gibt noch keine Konfiguration. Danach zählt nur der Schalter in den
+    # Einstellungen, wer ihn ausschaltet, behält das letzte Wort. Im Checkout
+    # entscheidet install.sh.
+    if [ -z "${DECKSWITCH_GUI_BINARY:-}" ] && [ ! -e "$CONFIG" ]; then
+        systemctl --user enable deckswitch.service >/dev/null 2>&1 || true
+    fi
     angefasst=nein
     if command -v systemctl >/dev/null 2>&1 \
        && systemctl --user start deckswitch.service >/dev/null 2>&1; then

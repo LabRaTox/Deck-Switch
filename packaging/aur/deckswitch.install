@@ -19,8 +19,8 @@ post_install() {
 
   DECK//SWITCH ist installiert. Öffne es über das Anwendungsmenü.
 
-  Soll es bei jeder Anmeldung starten, schalte in den Einstellungen
-  "Beim Anmelden starten" ein.
+  Ab dann startet es bei jeder Anmeldung. Abschalten lässt sich das in den
+  Einstellungen.
 
 HINWEIS
 }
