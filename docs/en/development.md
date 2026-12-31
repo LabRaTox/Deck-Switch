@@ -159,6 +159,8 @@ then run `version_test.py`. For a release `pkgver` in `packaging/aur/PKGBUILD`
 changes as well, and so does the versioned download address in the Arch
 section of [setup.md](setup.md#arch-and-cachyos). The `sha256sums` in the
 PKGBUILD can only be filled in once the tarball for the tag exists.
+`bundled-library.patch` next to the PKGBUILD is for 1.5.0 only and goes away with
+the next version, together with its call in `prepare()`.
 
 Separate from all of this are **`CONFIG_VERSION`** in `config.py` (the schema
 level of the configuration, bumped only for migrations) and the **plugin

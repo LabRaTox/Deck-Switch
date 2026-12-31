@@ -14,6 +14,7 @@ Aufruf (braucht keine Konfiguration, schreibt nichts):
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -160,6 +161,17 @@ def main() -> None:
     # Die Wheels des Releases passen nur zu der Python, für die sie gebaut sind.
     check("Wheels und venv nehmen dieselbe Python",
           python_fassung("install.sh") == python_fassung("build-release-files.sh") == python_fassung("build-deb.sh"))
+
+    print("\nArch package brings the library for the deck")
+    pkgbuild = (wurzel / "packaging" / "aur" / "PKGBUILD").read_text(encoding="utf-8")
+    depends = re.search(r"^depends=\((.+?)^\)", pkgbuild, re.M | re.S)[1]
+    check("nothing from the AUR is needed", "elgato-streamdeck" not in depends)
+    # python-multipart ist bei Arch eine andere Bibliothek.
+    check("FastAPI gets the right multipart",
+          "'python-python-multipart'" in depends and "'python-multipart'" not in depends)
+    patch = wurzel / "packaging" / "aur" / "bundled-library.patch"
+    if patch.exists():
+        check("checksum of the patch", hashlib.sha256(patch.read_bytes()).hexdigest() in pkgbuild)
 
     print("\nDebian package")
     deb = wurzel / "packaging" / "deb"

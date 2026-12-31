@@ -1,49 +1,45 @@
-# Hinweise nach der Installation.
-#
-# Nur das, was die Paketverwaltung nicht selbst erledigen kann: Gruppen
-# ändern sich erst beim nächsten Login, und ein Dienst im Benutzerkontext
-# lässt sich von einem Paket-Skript aus nicht sinnvoll starten — es läuft
-# als root und weiß nicht, wer später angemeldet sein wird.
+# Was nach der Installation zu tun ist, erledigt das Paket selbst, soweit es
+# geht. Übrig bleibt, die App zu öffnen.
+
+_users() {
+    command -v loginctl >/dev/null 2>&1 || return 0
+    loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'
+}
+
+_udev() {
+    # Im Container gibt es kein udev, das ist kein Grund abzubrechen.
+    udevadm control --reload-rules 2>/dev/null
+    udevadm trigger --subsystem-match=usb --subsystem-match=hidraw --subsystem-match=misc 2>/dev/null
+    return 0
+}
 
 post_install() {
+    _udev
     cat <<'HINWEIS'
 
-  DECK//SWITCH ist installiert. Zwei Schritte fehlen noch:
+  DECK//SWITCH ist installiert. Öffne es über das Anwendungsmenü.
 
-  1) Stecke das Deck einmal neu ein — oder lade die udev-Regeln neu:
-
-       sudo udevadm control --reload && sudo udevadm trigger
-
-  2) Für Tastenkombinationen und "Text tippen" braucht dein Benutzer
-     Zugriff auf /dev/uinput:
-
-       sudo usermod -aG input "$USER"
-
-     Das wirkt erst nach dem nächsten Login.
-
-  Starten:
-
-       systemctl --user enable --now deckswitch.service
-
-  Danach steht die Oberfläche unter http://127.0.0.1:8770 oder als eigenes
-  Fenster über den Eintrag "DECK//SWITCH" im Anwendungsmenü.
-
-  Das OBS-Plugin gibt es unter "Plugins" zum Nachinstallieren. Es braucht
-  'simpleobsws', das es als Arch-Paket nicht gibt:
-
-       pip install --user simpleobsws
+  Soll es bei jeder Anmeldung starten, schalte in den Einstellungen
+  "Beim Anmelden starten" ein.
 
 HINWEIS
 }
 
 post_upgrade() {
-    cat <<'HINWEIS'
+    _udev
+    # Sonst liefe das Backend mit dem alten Stand weiter.
+    for user in $(_users); do
+        timeout 10 systemctl --user -M "${user}@" daemon-reload 2>/dev/null
+        timeout 20 systemctl --user -M "${user}@" try-restart deckswitch.service 2>/dev/null
+    done
+    return 0
+}
 
-  Der Dienst läuft noch mit dem alten Stand. Neu starten mit:
-
-       systemctl --user restart deckswitch.service
-
-HINWEIS
+pre_remove() {
+    for user in $(_users); do
+        timeout 20 systemctl --user -M "${user}@" disable --now deckswitch.service 2>/dev/null
+    done
+    return 0
 }
 
 post_remove() {

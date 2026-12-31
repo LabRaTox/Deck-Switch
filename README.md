@@ -83,36 +83,36 @@ How to build one: [Writing plugins](docs/en/plugin-development.md).
 
 ## Installation
 
-**Any distribution**, with one command. It fetches `uv` if needed, installs
-the newest release and asks for the password once, for system packages, the
-udev rule and the `input` group. New versions show up in the window and
-install with one click, the settings stay.
+**Best with one command.** This is the way we recommend, because it works on
+every supported distribution:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LabRaTox/Deck-Switch/main/scripts/get.sh | bash
 ```
 
-**Arch and CachyOS**: download the `.pkg.tar.zst` from the
-[latest release](https://github.com/LabRaTox/Deck-Switch/releases/latest),
-so updates come through pacman. It needs `python-elgato-streamdeck` from the
-AUR first.
+It installs `uv` if you don't have it, along with the newest release. You are
+asked for your password once, for system packages, the udev rule and the `input`
+group. After that you'll find DECK//SWITCH in your application menu, and the
+backend starts every time you log in. When there is a new version, the window
+tells you and installs it with one click. Your settings stay.
+
+Would you rather manage your programs with pacman or apt? There are ready-made
+packages at the
+[latest release](https://github.com/LabRaTox/Deck-Switch/releases/latest).
+
+**Arch and CachyOS**:
 
 ```sh
-paru -S python-elgato-streamdeck
 sudo pacman -U ./deckswitch-*-x86_64.pkg.tar.zst
-systemctl --user enable --now deckswitch.service
-sudo usermod -aG input "$USER"
 ```
 
-**Debian and Ubuntu**: download the `.deb` from the
-[latest release](https://github.com/LabRaTox/Deck-Switch/releases/latest), more
-under [Installation](docs/en/setup.md#debian-and-ubuntu).
+**Debian and Ubuntu**:
 
 ```sh
 sudo apt install ./deckswitch_*_amd64.deb
 ```
 
-**From the repository**, for development:
+**From the repository**, if you want to help with development:
 
 ```sh
 git clone https://github.com/LabRaTox/Deck-Switch.git
@@ -120,8 +120,8 @@ cd Deck-Switch
 ./scripts/install.sh
 ```
 
-Afterwards the backend runs at every login and DECK//SWITCH is in the
-application menu. Logs: `journalctl --user -u deckswitch -f`.
+Everything else is under [Installation and setup](docs/en/setup.md). If something
+is stuck, the log often helps: `journalctl --user -u deckswitch -f`.
 
 ## More
 

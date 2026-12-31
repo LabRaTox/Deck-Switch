@@ -40,6 +40,10 @@
 - **Package for Debian and Ubuntu**: one `.deb` for Debian 12 and 13 and Ubuntu
   22.04, 24.04 and 25.04. It brings its own Python, and the window updates it
   like the other installations
+- **Arch package without the AUR**: from 1.5.0-2 on the library for the deck is
+  part of the package, and nobody has to join the `input` group. The package
+  also installs the right multipart library. With the first build of 1.5.0 the
+  backend did not start on a system that did not already have it
 - **Updates from within the app**: DECK//SWITCH looks for new releases on
   GitHub twice a day, shows what is new and installs it with one click,
   both for the one-line installation and for the Arch package. If the new

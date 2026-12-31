@@ -163,7 +163,8 @@ Zum Anheben also: `__init__.py`, `gui/src-tauri/Cargo.toml`,
 ändern sich außerdem `pkgver` in `packaging/aur/PKGBUILD` und die Adresse mit
 Versionsnummer im Arch-Abschnitt von [setup.md](setup.md#arch-und-cachyos).
 Die `sha256sums` im PKGBUILD lassen sich erst eintragen, wenn der Tarball zum
-Tag existiert.
+Tag existiert. `bundled-library.patch` neben dem PKGBUILD gilt nur für 1.5.0 und
+fällt mit der nächsten Version weg, samt seinem Aufruf in `prepare()`.
 
 Davon getrennt sind **`CONFIG_VERSION`** in `config.py` (der Schemastand der
 Konfiguration, zählt nur bei Migrationen hoch) und die **Versionen der
