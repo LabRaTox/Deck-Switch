@@ -4,9 +4,6 @@
 
 ### New
 
-- **Package for Debian and Ubuntu**: one `.deb` for Debian 12 and 13 and Ubuntu
-  22.04, 24.04 and 25.04. It brings its own Python, and the window updates it
-  like the other installations
 - **System tiles measure AMD graphics cards**: usage, temperature and memory,
   read from the `amdgpu` driver. With the NVIDIA driver loaded the NVIDIA card
   counts as before
@@ -40,6 +37,9 @@
 
 ### New
 
+- **Package for Debian and Ubuntu**: one `.deb` for Debian 12 and 13 and Ubuntu
+  22.04, 24.04 and 25.04. It brings its own Python, and the window updates it
+  like the other installations
 - **Updates from within the app**: DECK//SWITCH looks for new releases on
   GitHub twice a day, shows what is new and installs it with one click,
   both for the one-line installation and for the Arch package. If the new

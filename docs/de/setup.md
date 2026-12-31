@@ -45,8 +45,7 @@ dann verwaltet. Für Debian und Ubuntu gibt es ebenfalls ein Paket.
 
 ## Debian und Ubuntu
 
-Ab dem ersten Release nach 1.5.0 liegt am
-[GitHub-Release](https://github.com/LabRaTox/Deck-Switch/releases/latest) auch
+Am [GitHub-Release](https://github.com/LabRaTox/Deck-Switch/releases/latest) liegt
 eine `.deb`-Datei, eine für Debian 12 und 13 und Ubuntu 22.04, 24.04 und 25.04
 auf x86-64. Laden und im Ordner der Datei installieren:
 

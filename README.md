@@ -104,8 +104,9 @@ systemctl --user enable --now deckswitch.service
 sudo usermod -aG input "$USER"
 ```
 
-**Debian and Ubuntu**: from the first release after 1.5.0 on there is a `.deb`
-file as well, see [Installation](docs/en/setup.md#debian-and-ubuntu).
+**Debian and Ubuntu**: download the `.deb` from the
+[latest release](https://github.com/LabRaTox/Deck-Switch/releases/latest), more
+under [Installation](docs/en/setup.md#debian-and-ubuntu).
 
 ```sh
 sudo apt install ./deckswitch_*_amd64.deb
