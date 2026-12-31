@@ -6,53 +6,50 @@
 
 ![The DECK//SWITCH editor](docs/screenshots/editor.png)
 
-Control software for the **Elgato Stream Deck** on Linux. No official Elgato
-software needed, with its own plugin system and a store inside the app.
+DECK//SWITCH lets you use your **Elgato Stream Deck** on Linux. You assign keys and
+dials by drag and drop, and whatever is still missing you get as a plugin from the
+store right inside the app.
 
 ## Where it runs
 
-**Supported:** CachyOS, Arch Linux, Debian 12 and 13, Ubuntu 22.04, 24.04
-and 25.04, Fedora 42 and 43, openSUSE Tumbleweed and Leap 15.6, and Bazzite,
-each on x86_64.
+On CachyOS, Arch Linux, Debian 12 and 13, Ubuntu 22.04, 24.04 and 25.04, Fedora 42
+and 43, openSUSE Tumbleweed and Leap 15.6, and Bazzite, each on x86_64.
 
-- **Linux** with systemd. Developed and tested with a **Stream Deck +** on
-  [CachyOS](https://cachyos.org/) with KDE Plasma on Wayland. On the other
-  distributions the installation itself is checked in fresh Docker images.
-- **Wayland or X11.** On startup the app checks what the session can do and
-  only shows actions that work there. What is missing and why is in the
-  settings.
-- **Desktops:**
+It is developed and tested on the device with a **Stream Deck +** on
+[CachyOS](https://cachyos.org/) with KDE Plasma on Wayland. On the other
+distributions we check the installation in containers. Other Stream Decks are
+supported too, more about that under
+[Decks](docs/en/decks.md#which-stream-decks-work).
 
-| Session | Virtual deck | Window control |
+Wayland or X11, both are fine. Two things depend on your desktop, though:
+
+| Desktop | Virtual deck | Window control |
 |---|---|---|
-| KDE Plasma (Wayland and X11) | yes | yes |
+| KDE Plasma | yes | yes |
 | Hyprland, Sway | yes | yes |
-| XFCE, Cinnamon, MATE, i3 … (X11) | yes | no |
-| GNOME | yes, through XWayland | no |
+| GNOME | yes | no |
+| XFCE, Cinnamon, MATE, i3 and others on X11 | yes | no |
 
-The virtual deck never takes the keyboard focus. Window control needs an
-interface in the compositor: Plasma, Hyprland and Sway have one, GNOME does
-not.
+The app doesn't offer actions that wouldn't work for you.
 
 ## What it can do
 
-- **Keys and dials**: press, double press and hold per key. Dials adjust
-  continuously or fire one action per direction, several can share a dial.
-  Swiping the touch strip pages through your layout.
-- **Pages and folders** in a tree as deep as you like, sorted by drag and
-  drop.
-- **Multi-actions** with pauses, steps you switch off one by one, loops and a
-  toggle with two chains.
-- **Appearance**: icon, label, gradient, texture or image per key, animated
-  GIFs included. The preview shows exactly what ends up on the device.
-- **Multiple decks** at once, each with its own profile and brightness.
-- **Virtual deck**: a deck as an overlay on screen, without a frame or an
-  Alt-Tab entry, brought up by a global shortcut.
-- **Network deck**: someone else on the same network operates a deck in the
-  browser, your moderator during a stream for example. Password protected,
-  guests cannot change anything.
-- **Screensavers and wallpapers** across all keys and the touch strip.
-- **English and German.**
+- **One key, three actions:** Press, double press and hold can each do something
+  different.
+- **Dials and touch strip:** Adjust the volume, skip through your music or swipe to
+  the next page.
+- **Pages and folders:** Add as many as you need and sort them by drag and drop.
+- **Multi actions:** One key does several steps in a row, with pauses in between if you
+  like.
+- **Your look:** Icons, texts, colours, your own images and animated GIFs, plus
+  screensavers and wallpapers.
+- **Several decks:** Each has its own profile and its own brightness.
+- **Virtual deck:** Bring a deck up on your screen with a shortcut, even without any
+  device.
+- **Network deck:** Your moderator presses keys for you in the browser, protected by a
+  password. They can't change anything.
+
+The app is available in English and German.
 
 <p align="center">
   <img src="docs/screenshots/netzdeck-login.png" alt="Network deck login" width="300">
@@ -66,20 +63,13 @@ not.
   <img src="docs/screenshots/store.png" alt="A plugin from the store" width="49%">
 </p>
 
-Audio, system, soundboard, multi-action, navigation and the Tabler icon set
-are built in. More come from the
-[plugin store](https://streamdeckstore.labratox.de), with one click under
-**Plugins**. Some of them need a one-time setup, see
-[Setting up store plugins](docs/en/store-plugin-setup.md).
+The essentials are already built in: audio, system, soundboard, multi actions and a
+large set of icons. You'll find more in the store, which you open in the app under
+**Plugins**. One click on **Install** is enough, and everything the plugin needs comes
+along. When there is a new version later, you see that there too.
 
-- A plugin brings the Python and system packages it needs.
-- Updates show up on their own, **Update all** fetches them.
-- Store downloads are checked against their SHA-256 before installing.
-- Besides the store, a plugin installs from a ZIP file, a URL or a
-  `streamdeck://` link in the browser. Your own can be submitted to the store
-  from the same window.
-
-How to build one: [Writing plugins](docs/en/plugin-development.md).
+Would you like to build a plugin yourself? Here is how:
+[Writing your own plugins](docs/en/plugin-development.md).
 
 ## Installation
 
@@ -125,24 +115,22 @@ is stuck, the log often helps: `journalctl --user -u deckswitch -f`.
 
 ## More
 
-- [Installation and setup](docs/en/setup.md): the installer in detail,
-  removing it, udev, when the window does not open, backup and restore
-- [Operation](docs/en/operation.md): editor, key logic, multi-actions, dials,
-  appearance
-- [Decks](docs/en/decks.md): multiple devices, virtual deck, network deck
-- [Plugins](docs/en/plugins.md) and [Writing plugins](docs/en/plugin-development.md)
-- [Setting up store plugins](docs/en/store-plugin-setup.md) and
-  [Discord setup](docs/en/discord-setup.md)
-- [Architecture and development](docs/en/development.md): project layout,
-  tests, security, limits
+- [Installation and setup](docs/en/setup.md): all the ways to install, updates, backups
+  and help when something is stuck
+- [Using DECK//SWITCH](docs/en/operation.md): assigning keys, pages, multi actions,
+  dials and looks
+- [Decks](docs/en/decks.md): profiles, several devices, virtual deck and network deck
+- [Plugins](docs/en/plugins.md): what is included and how to get more
+- [Writing your own plugins](docs/en/plugin-development.md)
+- [Layout and development](docs/en/development.md): for everyone who wants to work on
+  the code
 
-Questions, ideas and your own layouts go to the
-[Discord server](https://discord.gg/2ckNnCZ4wq), bugs and feature requests to
-[GitHub issues](https://github.com/LabRaTox/Deck-Switch/issues).
+Do you have a question or an idea, or want to show your layout? Come and join our
+[Discord server](https://discord.gg/2ckNnCZ4wq). You can also report bugs and wishes on
+[GitHub](https://github.com/LabRaTox/Deck-Switch/issues).
 
-All of the device handling builds on
-[`python-elgato-streamdeck`](https://github.com/abcminiuser/python-elgato-streamdeck)
-by Dean Camera.
+A big thank you goes to Dean Camera. The whole connection to the device builds on
+[`python-elgato-streamdeck`](https://github.com/abcminiuser/python-elgato-streamdeck).
 
 MIT, see [LICENSE](LICENSE). Not affiliated with Elgato or Corsair. "Stream
 Deck" is a trademark of Corsair Memory, Inc.

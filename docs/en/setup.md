@@ -44,10 +44,6 @@ On an image-based Fedora such as Bazzite there is one step you do yourself: the
 installer shows you the right `rpm-ostree` command, and the packages are there
 after the next reboot.
 
-GNOME and Ubuntu have no `layer-shell`, so the virtual deck runs over XWayland
-there. It still stays out of your task list and won't steal the focus while you
-type.
-
 ### Removing it
 
 If DECK//SWITCH turns out not to be for you:
@@ -71,22 +67,12 @@ sudo pacman -U ./deckswitch-1.5.0-2-x86_64.pkg.tar.zst
 ```
 
 That's it. Everything DECK//SWITCH needs comes along. Now just open it from your
-application menu, the backend starts with it. If you want your deck to work right
-after you log in, without opening the window, turn on **Start at login** in the
-settings.
+application menu.
 
 The window lets you know about new versions here too (see [Updates](#updates)).
 
 Did you install `python-elgato-streamdeck` from the AUR for an older version?
 DECK//SWITCH no longer needs it. If no other program uses it, you can remove it.
-
-You can build the package yourself as well, of course:
-
-```sh
-git clone https://github.com/LabRaTox/Deck-Switch.git
-cd Deck-Switch/packaging/aur
-makepkg -si
-```
 
 ## Debian and Ubuntu
 
@@ -99,9 +85,7 @@ install it from the folder it ended up in:
 sudo apt install ./deckswitch_*_amd64.deb
 ```
 
-Then start DECK//SWITCH from your application menu like any other program, the
-backend starts along with it. If you want your deck to work right after you log
-in, without opening the window, turn on **Start at login** in the settings.
+Then open DECK//SWITCH from your application menu as usual.
 
 Did you install DECK//SWITCH with the one command before? Then please remove that
 version first, otherwise the old one keeps running. Your settings stay:
@@ -161,105 +145,51 @@ There are a few switches as well:
 | `--no-start` | installs everything but doesn't start the service |
 | `--no-autostart` | starts now, but not at the next login |
 
-You then reach the interface in your browser at <http://127.0.0.1:8770>. To open
-it as its own window:
+Then open DECK//SWITCH from your application menu as usual.
 
-```sh
-./scripts/start-gui.sh
-```
+## When your deck is not found
 
-## Device access (udev)
+Unplug the Stream Deck once and plug it back in. After the first installation
+that is usually all it takes.
 
-Normally there is nothing to do here, the installation has already taken care of
-it. If your deck isn't found, though, this is worth a look.
+If that doesn't help, run the command from above again. It adds whatever is
+still missing. If you used one of the packages, just install it again.
 
-By default Linux only lets root talk to the Stream Deck. A small udev rule
-changes that. This is how you set it up by hand:
+Is there other Stream Deck software running, StreamController for example? Then
+close it. Only one program can use the deck at a time.
 
-```sh
-sudo install -m 644 packaging/70-streamdeck.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=usb --subsystem-match=hidraw --subsystem-match=misc
-```
+## When hotkeys do nothing
 
-Then unplug the Stream Deck once and plug it back in.
-
-The same rule looks after `/dev/uinput`. The virtual keyboard behind **hotkey**
-and **type text** runs through it. The installation sets up what is needed. If
-one of the two actions still does nothing, this helps:
-
-```sh
-groups | grep -q input || sudo usermod -aG input "$USER"
-```
-
-It takes effect once you have logged out and back in. If it still doesn't work,
-open the settings of a hotkey action. They tell you what is missing.
+Log out and back in once. After the first installation, *Hotkey* and *Type text*
+often only work after that. If still nothing happens, open the settings of the
+action. They tell you what is missing.
 
 ## When the window does not open
 
-The window flashes up and is gone after half a second? The terminal says
-`Gdk-Message: Error 71 (protocol error) dispatching to Wayland display`? Then
-WebKitGTK and Wayland don't get along on your system. With NVIDIA under KDE this
-happens every time.
-
-Usually you will hardly notice. If the first attempt fails, the window starts
-again right away, this time without the DMABUF renderer.
-`packaging/deckswitch-gui.sh` takes care of that. In the packages the same script
-is called `deckswitch-gui`, and in a checkout `scripts/start-gui.sh` calls it.
-
-So that you don't have to sit through the failed attempt every time, the script
-remembers what worked:
-
-```
-~/.cache/deckswitch/fensterstart
-```
-
-The note is valid as long as the session type, the NVIDIA driver and the WebKit
-version stay the same. If one of them changes, with a driver update for example,
-the script tries again. It doesn't notice updates of Mesa or of the AMD or Intel
-driver. If the window acts up after one of those, just delete the file. It is
-written again once the window has been open for at least 5 seconds.
-
-You can also switch the renderer off yourself:
+The window flashes up and is gone right away? Usually DECK//SWITCH sorts this out
+itself and opens it again immediately. If it stays closed anyway, after an update
+of the graphics driver for example, delete this file and start again:
 
 ```sh
-export WEBKIT_DISABLE_DMABUF_RENDERER=1
+rm ~/.cache/deckswitch/fensterstart
 ```
 
-## In the application menu
-
-The installation creates the menu entry for you. If it is missing in a checkout,
-you can add it, or take it out again:
+If it still doesn't open, try this:
 
 ```sh
-./scripts/install-desktop-entry.sh            # add it
-./scripts/install-desktop-entry.sh --remove   # take it out again
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/share/deckswitch/app/scripts/start-gui.sh
 ```
 
-Entry and icon go to `~/.local/share`, so you don't need sudo. The packages for
-Arch, Debian and Ubuntu bring their own entry.
+If you installed one of the packages, use this command instead:
 
-If the backend isn't running yet when you open DECK//SWITCH from the menu, it is
-started along with it. The launcher first tries
-`systemctl --user start deckswitch.service`. If that doesn't work, it starts the
-backend directly, from the `.venv` of the checkout or as `/usr/bin/deckswitch`. In
-that case it keeps running until you log out, even if you close the window.
-
-You are better off with the service from the next section. It starts the backend
-as soon as you log in and brings it back after a crash.
+```sh
+WEBKIT_DISABLE_DMABUF_RENDERER=1 deckswitch-gui
+```
 
 ## Start at login
 
-The easiest way is the **Start at login** switch in the settings. It sets up the
-systemd service and turns it on or off for you.
-
-In a checkout you can use the terminal as well:
-
-```sh
-./scripts/install-service.sh               # set up, start now and at login
-./scripts/install-service.sh --no-enable   # set up and start, but not at login
-./scripts/install-service.sh --remove      # remove again
-```
+DECK//SWITCH starts by itself when you log in. If you don't want that, turn off
+**Start at login** in the settings.
 
 ## Backup, restore, hand over
 

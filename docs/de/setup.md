@@ -44,10 +44,6 @@ Bei einem Fedora mit Image, zum Beispiel Bazzite, musst du einmal selbst ran:
 Der Installer zeigt dir den passenden `rpm-ostree`-Befehl, und die Pakete sind
 nach dem nächsten Neustart da.
 
-Unter GNOME und Ubuntu gibt es kein `layer-shell`. Das virtuelle Deck läuft dort
-über XWayland. Es taucht trotzdem nicht in der Fensterleiste auf und nimmt dir
-beim Tippen nicht den Fokus weg.
-
 ### Wieder entfernen
 
 Falls DECK//SWITCH doch nichts für dich ist:
@@ -72,9 +68,7 @@ sudo pacman -U ./deckswitch-1.5.0-2-x86_64.pkg.tar.zst
 ```
 
 Das war es schon. Alles, was DECK//SWITCH braucht, kommt mit. Öffne es jetzt
-einfach aus deinem Anwendungsmenü, das Backend startet gleich mit. Soll dein Deck
-schon nach dem Anmelden funktionieren, ohne dass du das Fenster öffnest, schalte
-in den Einstellungen **Beim Anmelden starten** ein.
+einfach aus deinem Anwendungsmenü.
 
 Auch hier meldet sich das Fenster, wenn es etwas Neues gibt (siehe
 [Updates](#updates)).
@@ -82,14 +76,6 @@ Auch hier meldet sich das Fenster, wenn es etwas Neues gibt (siehe
 Hattest du für eine ältere Fassung `python-elgato-streamdeck` aus dem AUR
 installiert? DECK//SWITCH braucht das nicht mehr. Wenn kein anderes Programm es
 benutzt, kannst du es entfernen.
-
-Selbst bauen geht natürlich auch:
-
-```sh
-git clone https://github.com/LabRaTox/Deck-Switch.git
-cd Deck-Switch/packaging/aur
-makepkg -si
-```
 
 ## Debian und Ubuntu
 
@@ -102,10 +88,7 @@ herunter und installiere sie in dem Ordner, in dem sie gelandet ist:
 sudo apt install ./deckswitch_*_amd64.deb
 ```
 
-Danach startest du DECK//SWITCH ganz normal aus dem Anwendungsmenü, das Backend
-startet gleich mit. Soll dein Deck schon nach dem Anmelden funktionieren, ohne
-dass du das Fenster öffnest, schalte in den Einstellungen
-**Beim Anmelden starten** ein.
+Danach öffnest du DECK//SWITCH ganz normal aus dem Anwendungsmenü.
 
 Hattest du DECK//SWITCH vorher mit dem einen Befehl installiert? Dann entferne
 diese Fassung bitte zuerst, sonst läuft weiter die alte. Deine Einstellungen
@@ -168,110 +151,53 @@ Ein paar Schalter gibt es auch:
 | `--no-start` | installiert alles, startet den Dienst aber nicht |
 | `--no-autostart` | startet jetzt, aber nicht bei der nächsten Anmeldung |
 
-Die Oberfläche erreichst du dann im Browser unter <http://127.0.0.1:8770>. Als
-eigenes Fenster öffnest du sie so:
+Danach öffnest du DECK//SWITCH ganz normal aus dem Anwendungsmenü.
 
-```sh
-./scripts/start-gui.sh
-```
+## Wenn dein Deck nicht gefunden wird
 
-## Gerätezugriff (udev)
+Zieh das Stream Deck einmal ab und steck es wieder an. Nach der ersten
+Installation reicht das meistens schon.
 
-Normalerweise musst du hier nichts tun, die Installation hat das schon erledigt.
-Wenn dein Deck aber nicht gefunden wird, lohnt sich ein Blick.
+Hilft das nicht, führ den Befehl von oben noch einmal aus. Er trägt nach,
+was noch fehlt. Hast du eines der Pakete benutzt, installiere es einfach noch
+einmal.
 
-Linux lässt erst einmal nur root an das Stream Deck. Eine kleine udev-Regel
-ändert das. So richtest du sie von Hand ein:
+Läuft nebenbei noch andere Software für das Stream Deck, zum Beispiel
+StreamController? Dann beende sie. Es kann immer nur ein Programm auf das Deck
+zugreifen.
 
-```sh
-sudo install -m 644 packaging/70-streamdeck.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=usb --subsystem-match=hidraw --subsystem-match=misc
-```
+## Wenn Tastenkombinationen nichts tun
 
-Zieh das Stream Deck danach einmal ab und steck es wieder an.
-
-Dieselbe Regel kümmert sich auch um `/dev/uinput`. Darüber läuft die virtuelle
-Tastatur, die hinter **Tastenkombination** und **Text tippen** steckt. Damit das
-klappt, richtet die Installation alles Nötige ein. Falls eine der beiden Aktionen
-trotzdem nichts tut, hilft das hier:
-
-```sh
-groups | grep -q input || sudo usermod -aG input "$USER"
-```
-
-Das wirkt erst, wenn du dich einmal ab- und wieder angemeldet hast. Funktioniert
-es dann immer noch nicht, öffne die Einstellungen einer Hotkey-Aktion. Dort
-steht, was noch fehlt.
+Melde dich einmal ab und wieder an. *Tastenkombination* und *Text tippen*
+funktionieren nach der ersten Installation oft erst danach. Tut sich dann immer
+noch nichts, öffne die Einstellungen der Aktion. Dort steht, was fehlt.
 
 ## Wenn das Fenster nicht aufgeht
 
-Das Fenster blitzt kurz auf und ist nach einer halben Sekunde wieder weg? Im
-Terminal steht `Gdk-Message: Error 71 (Protokollfehler) dispatching to Wayland
-display`? Dann vertragen sich bei dir WebKitGTK und Wayland nicht. Mit NVIDIA
-unter KDE passiert das jedes Mal.
-
-In der Regel merkst du davon kaum etwas. Geht der erste Versuch schief, startet
-das Fenster sofort noch einmal, diesmal ohne den DMABUF-Renderer. Darum kümmert
-sich `packaging/deckswitch-gui.sh`. In den Paketen heißt dasselbe Skript
-`deckswitch-gui`, und im Checkout ruft `scripts/start-gui.sh` es auf.
-
-Damit du den Fehlversuch nicht jedes Mal abwarten musst, merkt sich das Skript,
-was funktioniert hat:
-
-```
-~/.cache/deckswitch/fensterstart
-```
-
-Die Notiz gilt, solange Sitzungsart, NVIDIA-Treiber und WebKit-Version gleich
-bleiben. Ändert sich davon etwas, zum Beispiel durch ein Treiber-Update,
-probiert das Skript es neu aus. Updates von Mesa oder vom AMD- oder
-Intel-Treiber bekommt es nicht mit. Wenn das Fenster nach so einem Update
-Ärger macht, lösch die Datei einfach. Sie wird neu angelegt, sobald das Fenster
-einmal mindestens 5 Sekunden offen war.
-
-Du kannst den Renderer auch gleich selbst abschalten:
+Das Fenster blitzt kurz auf und ist gleich wieder weg? Meistens löst DECK//SWITCH
+das selbst und öffnet es sofort noch einmal. Bleibt es trotzdem zu, zum Beispiel
+nach einem Update des Grafiktreibers, lösch diese Datei und starte noch einmal:
 
 ```sh
-export WEBKIT_DISABLE_DMABUF_RENDERER=1
+rm ~/.cache/deckswitch/fensterstart
 ```
 
-## Im Anwendungsmenü
-
-Den Eintrag im Menü legt die Installation für dich an. Fehlt er im Checkout,
-kannst du ihn nachholen oder auch wieder entfernen:
+Geht es immer noch nicht auf, versuch es so:
 
 ```sh
-./scripts/install-desktop-entry.sh            # eintragen
-./scripts/install-desktop-entry.sh --remove   # wieder entfernen
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/.local/share/deckswitch/app/scripts/start-gui.sh
 ```
 
-Eintrag und Symbol landen unter `~/.local/share`, sudo brauchst du dafür nicht.
-Die Pakete für Arch, Debian und Ubuntu bringen ihren Eintrag selbst mit.
+Hast du eines der Pakete installiert, nimm stattdessen diesen Befehl:
 
-Läuft das Backend noch nicht, wenn du DECK//SWITCH aus dem Menü öffnest, wird es
-gleich mit gestartet. Zuerst versucht der Starter es über
-`systemctl --user start deckswitch.service`. Klappt das nicht, startet er das
-Backend direkt, aus dem `.venv` des Checkouts oder als `/usr/bin/deckswitch`. In
-dem Fall läuft es weiter, bis du dich abmeldest, auch wenn du das Fenster
-schließt.
-
-Mit dem Dienst aus dem nächsten Abschnitt bist du besser dran. Er startet das
-Backend schon beim Anmelden und auch nach einem Absturz wieder.
+```sh
+WEBKIT_DISABLE_DMABUF_RENDERER=1 deckswitch-gui
+```
 
 ## Beim Anmelden starten
 
-Am einfachsten geht das in den Einstellungen mit dem Schalter
-**Beim Anmelden starten**. Er richtet den systemd-Dienst ein und schaltet ihn
-für dich ein oder aus.
-
-Im Checkout geht es auch im Terminal:
-
-```sh
-./scripts/install-service.sh               # einrichten, jetzt und beim Anmelden starten
-./scripts/install-service.sh --no-enable   # einrichten und starten, aber nicht beim Anmelden
-./scripts/install-service.sh --remove      # wieder entfernen
-```
+DECK//SWITCH startet von selbst, sobald du dich anmeldest. Möchtest du das nicht,
+schalte in den Einstellungen **Beim Anmelden starten** aus.
 
 ## Sichern, wiederherstellen, weitergeben
 

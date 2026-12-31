@@ -2,18 +2,22 @@
 
 *[English version](../en/plugin-development.md)* · Zurück zur [Übersicht](../../README.de.md).
 
-Es gibt vier Sorten, welche ein Plugin ist, sagt das Manifest-Feld `type`.
-**Action-Plugins** (`action`) steuern Tasten, Dials und
-Touchstrip-Segmente. **Iconset-Plugins** (`iconset`) liefern nur SVGs für
-den Icon-Picker. **Schoner-Plugins** (`screensaver`) malen über das ganze
-Deck, solange der Bildschirmschoner läuft, **Hintergrund-Plugins**
-(`wallpaper`) malen den Grund des Touchstrips. Die letzten beiden tauchen
-nicht in der Aktionsbibliothek auf, man wählt sie in den Einstellungen.
+Du hast eine Idee für ein Plugin? Dann los! Du brauchst dafür nur etwas Python. Am
+schnellsten geht es, wenn du mit dem [Zähler](#action-plugin) unten anfängst und ihn
+Schritt für Schritt umbaust. Auch die mitgelieferten Plugins unter `backend/plugins/`
+taugen gut als Vorlage, sie sind genauso aufgebaut wie deins.
 
-Plugins liegen in `~/.local/share/deckswitch/plugins/`. Jeder Ordner dort
-trägt eine laufende Nummer, welches Plugin darin steckt, steht in seiner
-`manifest.json`. Die mitgelieferten Plugins unter `backend/plugins/` sind
-technisch identisch aufgebaut und taugen gut als Vorlage.
+Es gibt vier Arten. Welche dein Plugin ist, steht im Manifest unter `type`:
+
+| `type` | Was es macht |
+| --- | --- |
+| `action` | Aktionen für Tasten, Dials und Touchstrip |
+| `iconset` | Symbole für die Icon-Auswahl, ganz ohne Code |
+| `screensaver` | malt als Bildschirmschoner über das ganze Deck |
+| `wallpaper` | malt den Hintergrund des Touchstrips |
+
+Kommst du nicht weiter, frag gern auf unserem
+[Discord-Server](https://discord.gg/2ckNnCZ4wq).
 
 ---
 
@@ -101,8 +105,8 @@ my-counter/
 }
 ```
 
-Das `settings_schema` ist wichtig, denn **die GUI baut ihr Formular allein
-daraus**. Ein Plugin muss dafür nichts in der Oberfläche ergänzen.
+Aus dem `settings_schema` baut die App das Formular für die Einstellungen. Um die
+Oberfläche musst du dich also nicht kümmern.
 
 Feldtypen: `text`, `number`, `bool`, `select`, `color`, `path`, `file`,
 `hotkey` (Aufnahmefeld für Tastenkombinationen),
@@ -195,14 +199,14 @@ class CounterPlugin(ActionPlugin):
         return str(ctx.scratch.get("value", 0))
 ```
 
-Das war alles. Gezeichnet wird über das gemeinsame Layout: Hintergrund,
-Icon passend zum State, Label darunter. Icon, Größen, Farben und Hintergrund
-stellt der Nutzer in der GUI ein, dafür muss das Plugin nichts tun.
+Mehr braucht es nicht. Hintergrund, Icon und Text zeichnet die App für dich, und das
+Aussehen stellt jeder im Editor selbst ein.
 
 ## Die Hooks
 
-Alle sind optional. Nicht jeder Hook darf `async def` sein, die rechte
-Spalte sagt, welche Form die App erwartet.
+Hooks sind die Methoden, die die App in deinem Plugin aufruft. Schreib nur die, die du
+brauchst. Nicht jeder Hook darf `async def` sein, die rechte Spalte sagt dir, welche
+Form die App erwartet.
 
 | Hook | Wann | Form |
 | --- | --- | --- |
@@ -233,9 +237,9 @@ Sie sollen sofort antworten, aus dem Zustand, den das Plugin schon kennt.
 `setup()`, `teardown()` und `gui_command()` werden erwartet (`await`). Ein
 einfaches `def` scheitert dort.
 
-Eine Falle: Ein **synchroner** Hook läuft im Worker-Thread, und dort gibt
+Darüber stolpert man leicht: Ein **synchroner** Hook läuft im Worker-Thread, und dort gibt
 es keinen Event-Loop. `asyncio.create_task` scheitert dann mit „no running
-event loop". Zwei Auswege:
+event loop“. Zwei Auswege:
 
 * den Hook als `async def` deklarieren, wo die Tabelle das erlaubt (dann
   läuft er im Loop), oder
@@ -258,8 +262,7 @@ def get_status(self):
 self.services.runtime.publish_plugin_status(self.manifest.id)
 ```
 
-Wer keine Verbindung hat, lässt `get_status` einfach weg. Dann zeigt die
-GUI dort auch nichts an.
+Braucht dein Plugin keine Verbindung, lass `get_status` einfach weg.
 
 ### Der Kontext (`ctx`)
 
@@ -289,18 +292,15 @@ Drücken, Doppeldruck und Halten einer Taste sind getrennte Belegungen, und
 jede bekommt ihren eigenen `ctx.scratch`. Was der Druck-Zweig dort ablegt,
 sieht der Halten-Zweig nicht.
 
-**Bei mehreren Decks wichtig:** `ctx.services.runtime` zeigt auf *das Deck,
-auf dem gedrückt wurde*. Wer über `self.services.runtime` navigiert, landet
-beim Hauptdeck. Bei einem einzelnen Gerät ist das dasselbe, bei zweien ist es
-falsch. Faustregel: Alles, was mit einer Belegung zu tun hat, geht über
-`ctx.services.runtime`. Der Rest, also Fehler melden und Config speichern,
-darf über `self.services.runtime` gehen.
+**Denk an Leute mit mehreren Decks:** `ctx.services.runtime` ist das Deck, auf dem
+gedrückt wurde. `self.services.runtime` ist immer das Hauptdeck. Nimm deshalb für alles,
+was mit einer Belegung zu tun hat, `ctx.services.runtime`. Mit nur einem Gerät fällt dir
+eine Verwechslung nicht auf.
 
 ## Zustände von außen
 
-Ändert sich etwas ohne Zutun des Nutzers, soll die Anzeige nicht bis zum
-nächsten Tick warten. Dafür ist `request_redraw` da. Es ist threadsicher und
-darf auch aus einem Watcher-Thread gerufen werden:
+Ändert sich etwas, ohne dass jemand eine Taste gedrückt hat, ruf `request_redraw` auf.
+Dann ist die neue Anzeige sofort zu sehen. Das geht aus jedem Thread:
 
 ```python
 async def setup(self):
@@ -456,14 +456,13 @@ bei einem scheiternden `render`, und dazu zählen `get_state` und
 `render` etwas anderes als ein Bild zurückgibt. Scheitert ein
 Eingabe-Hook, `on_tick` oder `on_plugin_config_changed`, wird der Fehler
 erfasst und die Kachel ganz normal neu gezeichnet. Ein kaputtes Plugin legt
-also nie die ganze Anwendung lahm.
+also nicht die ganze Anwendung lahm.
 
 ## Texte übersetzen
 
-Alles, was ein Mensch zu sehen bekommt, gehört in Sprachdateien im
-Plugin-Ordner: Fehlermeldungen, Statuszeilen, Bedienhinweise, Texte auf
-Tasten und im Touchstrip. Das Manifest ist schon zweisprachig, das gilt
-für alles andere.
+DECK//SWITCH gibt es auf Deutsch und Englisch. Leg deshalb alle Texte, die jemand zu
+sehen bekommt, in Sprachdateien im Plugin-Ordner ab, zum Beispiel Fehlermeldungen und
+Texte auf Tasten. Namen und Beschreibungen im Manifest übersetzt du direkt dort.
 
 ```
 my-counter/
@@ -496,10 +495,9 @@ Log-Zeilen bleiben unübersetzt, sie stehen nur im Journal.
 ## Drehrichtungen
 
 Ein Dial kann je Drehrichtung eine eigene Action tragen. Ist eine belegt,
-bekommt sie die Drehung **wie einen kurzen Tastendruck**, also `on_key_down`
-und `on_key_up` und nicht `on_dial_rotate`. Eine Action, die nur
-`on_dial_rotate` beantwortet, taugt damit nicht als Richtungsbelegung. Wer
-beides anbieten will, beantwortet beide Hooks.
+bekommt sie die Drehung **wie einen kurzen Tastendruck**, also über `on_key_down` und
+`on_key_up`. Soll deine Action auch dort funktionieren, schreib diese beiden Hooks
+zusätzlich zu `on_dial_rotate`.
 
 Solange keine Richtung belegt ist, ändert sich nichts: `on_dial_rotate`
 bekommt weiter jedes Delta.
@@ -514,12 +512,12 @@ nichts vorbereiten. Zwei Dinge sind trotzdem gut zu wissen:
   ihren Zustand dort führt (etwa ein Umschalter), zählt also je Schritt
   getrennt.
 * Eine Kette läuft als eigene Aufgabe und kann **jederzeit abgebrochen**
-  werden. Wer in einem Hook etwas startet, das aufgeräumt werden muss,
-  sollte das nicht auf einen späteren Hook-Aufruf verschieben.
+  werden. Startest du in einem Hook etwas, das aufgeräumt werden muss, erledige das im
+  selben Aufruf.
 
 ## Kein Symbol
 
-`IconRef(kind="none")` heißt ausdrücklich „hier soll kein Symbol stehen",
+`IconRef(kind="none")` heißt ausdrücklich „hier soll kein Symbol stehen“,
 auch nicht das `default_icon` aus dem Manifest. Das brauchst du, wenn du ein
 fertig gestaltetes Tastenbild als Hintergrund setzt. Symbol und Text stecken
 dann schon darin.
@@ -581,9 +579,8 @@ also ein einfaches `def`.
 * Liefert ein Schoner `None`, bleibt das vorige Bild stehen.
 * `self.deck_layout` sagt, wo die Kacheln auf der Leinwand liegen:
   `deck_layout.keys` ist eine Liste aus `(x, y, w, h)` je Taste in
-  Lesereihenfolge, `deck_layout.strip` das Rechteck des Touchstrips. Wer
-  etwas pro Taste zeigen will, braucht das, sonst landet der Inhalt in den
-  Fugen zwischen den Tasten.
+  Lesereihenfolge, `deck_layout.strip` das Rechteck des Touchstrips. Damit
+  verhinderst du, dass etwas in den Lücken zwischen den Tasten landet.
 * Ein Hintergrund-Plugin bekommt nur den Streifen als Leinwand,
   `deck_layout` bleibt dort `None`. Die App zeichnet es mit `elapsed_s` 0
   und wiederholt es nicht nach `interval_s`. Ein Hintergrund muss ein Bild
@@ -630,14 +627,17 @@ Ein Plugin, das `self.t()` benutzt, braucht mindestens `"1.4.0"`.
 
 ## Ausprobieren
 
+Leg deinen Plugin-Ordner nach `~/.local/share/deckswitch/plugins/`, der Name ist egal.
+Klick dann in der App auf *Plugins → Nach neuen Plugins sehen*, und dein Plugin ist da.
+
+Der Knopf lädt nur Plugins, die neu sind oder im Manifest eine andere `version` tragen.
+Hast du nur den Code geändert, starte DECK//SWITCH neu:
+
 ```sh
-./scripts/start-backend.sh --verbose
+systemctl --user restart deckswitch
 ```
 
-In der GUI dann *Plugins → Nach neuen Plugins sehen*. Der Knopf lädt nur
-Plugins, die neu sind, verschwunden sind oder im Manifest eine andere
-`version` tragen. Eine Codeänderung ohne neue Versionsnummer kommt so nicht
-an, deshalb nach Codeänderungen das Backend neu starten.
+Was dein Plugin ins Log schreibt, siehst du mit `journalctl --user -u deckswitch -f`.
 
 ## Abhängigkeiten
 
@@ -674,11 +674,16 @@ Nenne nur Pakete, denen du traust, mit einer unteren Versionsgrenze.
 
 ## Einreichen
 
-Ist das Plugin fertig, kannst du es über *Plugins → Plugin einreichen* in den
-Store geben. Dafür musst du im Store angemeldet sein. Zieh ein Archiv in das
-Feld, ZIP, TAR, tar.gz und tgz gehen alle.
+Dein Plugin ist fertig? Dann teil es mit den anderen! Melde dich in der App im Store an
+und öffne *Plugins → Plugin einreichen*. Zieh dein Archiv in das Feld, ZIP, TAR, tar.gz
+und tgz gehen alle.
 
-Der Store sieht sich den Python-Quelltext an und notiert, was auffällt:
-Adressen, Netzbibliotheken, Programmaufrufe, zur Laufzeit erzeugter Code.
-Diese Funde bekommt später jeder zu sehen, der dein Plugin installieren will.
-Wenn dein Plugin ins Netz greift, schreib in die Beschreibung wozu.
+Bevor dein Plugin erscheint, sehen wir es uns an. Der Store sucht dafür im Python-Code
+nach Adressen, Netzbibliotheken, Programmaufrufen und zur Laufzeit erzeugtem Code. Geht
+dein Plugin ins Netz, schreib in die Beschreibung, wofür. Das macht die Prüfung leichter.
+
+Im selben Fenster findest du deine Einreichungen, ihren Stand und Nachrichten der
+Moderation. Hast du zu früh hochgeladen, kannst du eine Fassung *löschen*, solange sie
+nicht freigegeben ist. Die Versionsnummer ist danach wieder frei. Eine freigegebene
+Fassung kannst du *zurückziehen*. Neu findet sie dann niemand mehr, und wer sie schon
+hat, behält sie.

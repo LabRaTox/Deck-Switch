@@ -2,291 +2,165 @@
 
 *[Deutsche Fassung](../de/decks.md)* · Back to the [overview](../../README.md).
 
-A "deck" in DECK//SWITCH is not necessarily a device on a USB port. There are
-three kinds, and above the level of operating them they are equal: their own
-profile with their own page tree, key logic with double press and hold, multi
-actions, dial stacks, screen saver. The tiles are drawn in the same chain for
-all three.
+Besides the Stream Deck connected to your computer, DECK//SWITCH lets you create decks
+that you use on your screen or in a browser. So there are three kinds:
 
-| Kind | Operated through | What for |
+| Kind | How you use it | Handy when |
 | --- | --- | --- |
-| **Hardware** | Elgato Stream Deck on USB | the normal case |
-| **Virtual deck** | overlay on your own screen | when the device is out of reach |
-| **Network deck** | browser on another machine | when someone else should help out |
+| **Hardware deck** | on the Stream Deck connected to your computer by USB | you own one |
+| **Virtual deck** | with the mouse on your screen | the device is out of reach or you don't have one |
+| **Network deck** | in the browser on a phone, a tablet or another computer | someone is helping you while you stream |
+
+You assign keys the same way on all three.
 
 ## Profiles
 
-A profile is a set of pages of its own. Each deck shows exactly one. With two
-devices, each can show a different one.
+A profile is a set of pages of its own, for example one for streaming and one for
+work. Every deck always shows exactly one profile. You choose it above the page
+tree.
 
-You pick it above the page tree. The button next to it opens the management:
-create, rename, duplicate, delete. A new profile starts either empty
-(*Empty profile*) or as a copy of an existing one (*Copy of …*). A duplicate
-gets its own pages with their own ids; folder keys and "go to page" then
-point inside the copy instead of back into the original.
+The button next to it opens the profile management. That is where you create, copy,
+rename or delete profiles.
 
-*Export* saves a profile together with its images as a ZIP file. *Import
-profile* reads such a file back in. An imported profile is always added and
-never replaces an existing one.
+**Passing one on.** *Export* saves a profile with its images in a ZIP file, *Import
+profile* reads it back in. Your existing profiles stay as they are. If you are
+missing a plugin the profile uses, DECK//SWITCH shows you a list, and you can
+install it from the store right there.
 
-An exported profile lists the plugins it uses, with their versions. If one
-of them is missing, too old or disabled when you import it, the app shows a
-list. Whatever the store has in a fitting version can be installed or
-updated right there, and a disabled plugin can be enabled. The same happens
-when you restore a backup. Older packages without that list still work,
-they just lack the minimum version.
+### Switching automatically
 
-The last profile cannot be deleted, because a deck without a profile would
-have no page and nothing to show. Deleting a profile that a deck is showing
-moves that deck to another one.
+Your deck can show the right profile by itself as soon as a certain program is in
+front. For now this only works on **KDE Plasma**.
 
-**Automatically per program.** List programs in the profile management
-(`obs`, `code`, …) and every deck switches to that profile by itself as soon
-as one of them is in front. When none matches any more, whatever was there
-before comes back. Picking a profile by hand wins. It ends the automatic
-switch until a pattern matches again.
+In the profile management, pick a program under *Add program …*. You can also type a
+name yourself. Part of it is enough: `obs` also matches `obs-studio`.
 
-You pick programs from the list *Add program …*, which comes from the
-system's menu entries, or type a name into the field next to it. The button
-*Foreground window: …* adds the window that is in front right now.
+When you switch to another program, the previous profile comes back. If you choose a
+profile yourself in between, your choice stays until one of the programs comes to
+the front again.
 
-Matching looks at the window class *and* the title, case-insensitively, as a
-substring: `obs` matches `obs` as well as `obs-studio`.
+### Switching from the deck
 
-This works on **KDE Plasma** only. Under Wayland no protocol tells an
-ordinary application which window has focus; KDE does let scripts into the
-compositor, and one of those reports the changes to us. On other desktops the
-management says the automation is off, and why.
-
-**Switching from the deck.** The *switch profile* action puts a switch on a
-key. With no profile set it goes back to the previous one, so one key per
-profile plus one for the way back is enough. While the chosen profile is the
-current one, the key gets a border.
+Put the *Switch profile* action on a key. If you leave the profile empty in the
+action, the key takes you back to the previous one.
 
 ## Several decks at once
 
-You can have several Stream Decks connected at the same time. Each device
-stands on its own: its own profile, its own brightness, its own screen saver,
-its own timings for hold and double press.
+Just plug in another Stream Deck. It gets its own empty profile and its own settings
+for brightness and screensaver. DECK//SWITCH recognises each device by its serial
+number, so you can plug it into a different USB port and still find your layout.
 
-They are matched by **serial number**. A deck may sit on a different USB port
-or be detected in a different order and still finds its layout again. If a
-device turns up that the app has not seen before, it creates an empty profile
-for it.
+With two or more decks, a switch appears at the top of the window. It selects the
+deck you are editing. Under *Settings → Decks* you can rename decks and remove the
+ones you no longer use. Their layout stays as a profile.
 
-As soon as there is more than one deck, they appear in the header as a
-switch, grouped by kind. A kind with a single deck gets a button, a kind with
-several decks gets a drop-down list. The editor always edits exactly one.
-Under *settings → decks* you can rename decks. A hardware deck that is no
-longer connected can be removed there, and so can any virtual or network
-deck, as long as more than one deck exists. Its profile stays.
+## Which Stream Decks work?
 
-If you only have one deck, none of this shows up.
+DECK//SWITCH is developed and tested on a **Stream Deck +**. The Original, Mini,
+Neo, XL, Pedal, Studio and Stream Deck + XL are supported as well. We don't have
+those models here and only test them in simulation. Do you own one? Then we'd love to
+hear on [Discord](https://discord.gg/2ckNnCZ4wq) how it works for you.
 
-## Which Stream Deck?
+**Stream Deck Neo:** The two touch keys go back and forward one page. They light up
+when there is a page in that direction. The info bar shows the page and the time by
+default. You can also assign it yourself in the editor, with actions that display
+something, such as volume or system values.
 
-The interface follows the connected device. Key count, grid layout and
-whether there are dials come from what the device reports, not from a fixed
-assumption. A Stream Deck XL shows 8 × 4 keys, a Mini 3 × 2, and without
-dials the touch strip area disappears entirely.
+## Virtual deck
 
-Development and device testing happened on a **Stream Deck +**. The other
-models are tested against faked device reports, never on real hardware:
-Original, Mini (including the Discord edition), Neo, XL, Pedal, Studio and
-Stream Deck + XL. The Studio has two dials without a touch strip, the + XL
-has six dials under one continuous strip.
+A virtual deck floats above your windows as an overlay. When you click it, the
+program you are working in stays active. That way a text typed by a key also ends up
+in the right place.
 
-The **Neo** has a small info bar (248 × 58 pixels) below its eight keys,
-with a touch key on either side. The touch keys go one page back and
-forward and only light up when there is a page in that direction. By
-default the info bar shows the page and the time. The editor shows it below
-the keys, and it can be assigned like a key, though only with actions that
-display something: volume, system monitor, page number and whatever plugins
-offer for it. It cannot be pressed.
+You create one under *Settings → Decks → **+ Add virtual deck***. If the button is
+greyed out, the text below it tells you what is missing on your system.
 
----
+### Showing and hiding it
 
-## Virtual deck (overlay)
+There are three ways:
 
-Under *settings → decks → **+ Add virtual deck*** you get a deck with a grid
-of your choosing (columns, rows, dials, tile size) that sits as an
-**overlay** on the screen.
+* with a [shortcut](#shortcut) that works everywhere
+* with a key on your real deck. Put the *Virtual deck* action on it
+* with *Show overlay* in the editor. Click a page on the left, and the button is on
+  the right
 
-**It is deliberately not a window.** Through `zwlr_layer_shell_v1` the
-surface sits on the overlay layer: no entry in the task bar, no Alt-Tab, no
-frame, and above all **no focus**. That is where things like this usually
-fail. If a click on the key stole the focus, the *type text* action would
-type into the deck afterwards instead of the application you came from.
-Measured under KWin: the click arrives, the focus stays with the foreground
-window.
+On KDE Plasma the deck can also appear right at the mouse pointer. The switch
+*Appear at the mouse pointer* is in the action.
 
-Where there is no layer surface, on GNOME or without the LayerShellQt module as
-on Ubuntu, the deck runs as an X11 window through XWayland, and directly on X11.
-It stays above all windows and takes no focus either, measured under Mutter 42
-and 46. If neither works, *+ Add virtual deck* is greyed out and gives the
-reason.
+### Moving it
 
-**Calling it up** works three ways:
+Drag the deck by its edge with the left mouse button to where you want it. With the
+right mouse button you can grab it anywhere, even on the tiles. Next time it appears
+in the same spot, as long as *Appear at the mouse pointer* is off.
 
-* through a **global shortcut**, see below
-* through the button *Show overlay* in the editor's page properties (select
-  no key)
-* through the **virtual deck** action (*Streamdeck* plugin) on a key of the
-  real deck, toggling if you like and optionally **at the mouse pointer**
+### Adjusting it
 
-No client protocol on Wayland tells you where the pointer is, and that is on
-purpose. KWin knows though, and it may call D-Bus, so we ask ourselves back
-through a tiny KWin script. Without KDE the overlay appears at its remembered
-spot. Not an error, just less convenient.
+Click a page on the left in the editor, and the settings of the deck are on the
+right. It can have up to 16 columns, 8 rows and 8 dials, and the tiles can be between
+48 and 256 pixels in size.
 
-### Moving it around
+* **Transparent background:** Only the tiles float above the screen.
+* **Hide empty tiles:** Unassigned slots are invisible and don't react to clicks.
+* **Close deck after click:** The deck disappears as soon as you have clicked
+  something.
 
-With *Appear at the mouse pointer* **off** you can put the overlay where it
-belongs. The spot is stored and applies every time it comes up:
-
-* **left mouse button** on the border around the tiles
-* **right mouse button** anywhere, tiles included. You need that when a
-  transparent background and hidden empty tiles leave hardly any free area.
-
-While you drag, the overlay steps back. As an X11 window (directly or
-through XWayland) it follows the pointer. As a layer shell surface it jumps
-to the new spot when you let go, because such a surface cannot be moved
-while it runs. `Window::setMargins` from layer-shell-qt remembers the value
-and emits it as a signal, but never reaches the live Wayland surface. So the
-app rebuilds it at the new spot.
-
-### Settings
-
-In the editor the grid and the overlay switches are on the right in the page
-properties. Columns go from 1 to 16, rows from 1 to 8, dials from 0 to 8,
-and the tile size from 48 to 256 pixels without steps. A new deck starts with
-4 × 2 keys and no dials. There are three switches:
-
-* **Transparent background.** Without a plate underneath, only the tiles
-  float over the screen.
-* **Hide empty tiles.** Unassigned slots stay invisible and take no clicks.
-  Their space stays reserved though, so the other tiles do not jump around
-  every time you assign something.
-* **Close deck after click.** The overlay disappears by itself as soon as a
-  tile has been clicked.
+A virtual deck has no brightness setting.
 
 ### Shortcut
 
-Below that is the **shortcut** that fetches this particular overlay and sends
-it away again, from anywhere and without opening the interface. If you only
-have a virtual deck, you need it: a deck without a case has no other handle.
-Press *Record* and type the combination. You can also write into the field by
-hand (`ctrl+alt+d`), because the browser catches some combinations before the
-page sees them.
+Next to *Shortcut*, click *Record* and press the combination, for example
+`Ctrl+Alt+D`. If it doesn't arrive, type it into the field by hand: `ctrl+alt+d`.
+`AltGr` does not work.
 
-On KDE Plasma the shortcut is registered with `kglobalaccel`. That has three
-consequences worth knowing:
+If the combination is already taken, you see below the field who is using it. Choose
+another one or free it there first.
 
-* It then also shows up in the **KDE system settings** under *shortcuts →
-  DECK//SWITCH* and can be changed there.
-* A **combination that is already taken is refused**, not taken away. Below
-  the field you then see who owns it. If you want it anyway, remove it there
-  first.
-* When the backend quits, the shortcut is free again. Nothing is left behind
-  with no program behind it.
-
-Without `kglobalaccel` the shortcut goes through the GlobalShortcuts
-interface of `xdg-desktop-portal`. There your combination is only a request.
-The desktop asks for confirmation and may assign a different combination.
-In that case the field shows "The desktop assigned … for this." After that
-you change the combination in the desktop's own settings.
-
-`AltGr` does not work. In Qt that is not a modifier level a global shortcut
-can express. An empty field means: no shortcut.
-
-The tiles get **rounded corners with real transparency**. The rounding
-happens while drawing and not in the overlay, because Qt can only clip
-rectangles and the corners would stay as squares.
-
-There is no **brightness** here. An overlay has no backlight to dim, and both
-conceivable translations would be worse than none: as opacity the tile
-becomes see-through and unreadable on a light background, as darkening the
-colours no longer match the preview. The slider in the header is greyed out,
-and the settings do not show the brightness field for a virtual deck.
-
-**Requirements:** `qt6-declarative` (which brings `qml6`). Without the
-LayerShellQt module or on GNOME the overlay runs through X11 or XWayland, as
-described above. If something is missing, the interface says so in plain
-words.
-
----
+On some desktops other than KDE Plasma you have to confirm the shortcut once. The
+desktop may also give you a different combination. The one that applies is shown
+below the field. After that you change it in the settings of your desktop.
 
 ## Network deck
 
-A network deck is operated by **someone else on the same network** in a
-browser. It is meant for the moderator who should help out during a stream
-without walking over to your machine. They see this one deck and cannot
+A network deck hands a few keys to someone on your home network, for example your
+moderator while you stream. Your guest opens an address in the browser and can start
+right away, without installing anything. They only see this one deck and cannot
 change anything about it.
-
-You create one under *settings → decks → **+ Network deck***. Assigning works
-like any other deck, and the editor shows grid, password and address on the
-right. The grid has the same limits as with a virtual deck.
 
 ### Setting it up
 
-1. Create the deck and assign the keys.
-2. Set a **password** under *access* in the editor, at least 4 characters.
-3. Pass the **address** shown there to your guest, for example
-   `http://192.168.178.37:8771/deck/net-a1b2c3d4`.
+1. Create the deck under *Settings → Decks → **+ Network deck*** and assign the
+   keys.
+2. Set a **password** with at least 4 characters on the right under *Access*.
+3. Send your guest the password and the **address** shown there. It looks something
+   like this: `http://192.168.178.37:8771/deck/net-a1b2c3d4`
 
-The switch *Offer on the network* is on for a new deck. Switched off, the
-deck stays an ordinary deck on your machine. *Remove password* deletes the
-password, and the deck is then no longer offered. The addresses only appear
-while the server is actually listening, each with a *Copy* button next to
-it.
+Hold, double press and push-to-talk work in the browser just like on the device.
+Dials have − and + buttons there.
 
-Your guest opens the address, enters the password and has the deck in front
-of them. Nothing to install. The page is a single file without libraries and
-runs on a phone, a tablet and a borrowed laptop.
+If you don't want to offer the deck for a while, switch off *Offer on the network*.
 
-Press and release go to the backend separately, so hold, double press and
-push-to-talk work exactly as on the device. Dials get − and + with repeat
-while held.
+### Your guest can't connect?
 
-If a firewall is running, the port needs to be open. Better for your own
-subnet only than for everything:
+Then the firewall on your computer is usually in the way. With `ufw` you open the
+port for your home network like this. Adjust the address to your network:
 
 ```sh
 sudo ufw allow from 192.168.178.0/24 to any port 8771 proto tcp
 ```
 
-The port is 8771 by default. You can only change it in the configuration
-file, as `network_port` in the `app` section of
-`~/.config/deckswitch/config.json`.
+If another program is already using port 8771, set a different one under *Settings →
+Decks* at *Port for network decks*. The address for your guest changes as well, and you
+then need to open the new port in the firewall.
 
-### How it is secured
+### Is it safe?
 
-The regular server that serves the interface binds **only to `127.0.0.1`**
-by default. You can change that with `--host` or `host` in the `app` section
-of the configuration. It may do everything: change assignments, install
-plugins, export the configuration, credentials in the plugin settings
-included. That does not belong on a network. It also only answers requests
-whose `Host` header names `127.0.0.1`, `localhost`, `::1` or the configured
-host.
+Over the network, all anyone can do is sign in, see the deck and press keys. Nobody
+gets to your settings or your other decks that way. Without a password a deck is not
+offered at all, and after five wrong attempts there is a five-minute break. If you
+change the password, everyone has to sign in again.
 
-What goes onto the network is a **second, deliberately tiny application** on
-its own port, 8771 by default. It can do three things: sign in, show tiles,
-press keys. There simply is no endpoint that could change anything. The
-protection lies in what is absent and not in a rule somebody softens later.
+The connection is not encrypted. So only use network decks on your own network, and
+don't open the port in your router.
 
-On top of that:
-
-* The **password** is only stored derived (PBKDF2-HMAC-SHA256, 210,000
-  rounds, its own salt). There is no plain text in the config file.
-* After signing in a **token** applies, twelve hours, tied to exactly one
-  deck.
-* A **password change disconnects everyone** currently connected.
-* After five failed attempts the address is **locked** for five minutes, and
-  every failed attempt costs an extra half second.
-* **Without a password a deck is not offered at all.** If no network deck is
-  active any more, the server stops listening entirely. An open port with no
-  purpose is attack surface without benefit.
-
-What this does **not** do: the connection is unencrypted. On your own network
-that is fine. Over foreign networks or the internet a network deck has no
-business.
+How this works technically is described under
+[Layout, development and limits](development.md#on-security).

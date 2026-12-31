@@ -3,270 +3,188 @@
 *[Deutsche Fassung](../de/operation.md)* · Back to the
 [overview](../../README.md).
 
-## Editor
+This page shows you how to set up your deck. The first section is enough to get
+going. You can look up the rest when you need it.
 
-The actions of all plugins sit on the left, the deck in your device's
-geometry in the middle, and the properties of the selected position on the
-right.
+## Your first key
 
-* Drag an action from the left column onto a key or a dial.
-* Assignments can be swapped among each other by drag and drop.
-* ▶ on a tile fires the action without touching the device. ✕ removes the
-  assignment.
-* A right click on a tile opens a menu with *Copy*, *Cut*, *Paste* and
-  *Delete*. Paste only works if the copied action fits the spot, a key or a
-  dial. `Ctrl+C`, `Ctrl+X`, `Ctrl+V` and `Del` do the same for the selected
-  tile.
-* The tile preview comes from the backend. It shows exactly what is on the
-  device.
+In the middle of the window you see your deck, on the left all the actions, and on
+the right the settings of the key you have selected.
 
-The field *Search actions …* above the list filters by action name,
-description and plugin. Actions that only work on one kind of input are
-marked *Keys only* or *Dials only*. A click on a plugin's header collapses
-its group. You change the order of the plugins by dragging the ⠿ handle in
-the header. While a search is active, the handle is hidden.
+Drag an action from the left onto a key or a dial. On the right you choose what it
+does and what it looks like. There is no need to save, the change is on the device
+right away.
 
-### Undo and redo
+In the app you mostly see just a preview of a key. Anything that keeps changing, such as
+clocks, readings or animations, is best watched on the deck itself.
 
-`Ctrl+Z` takes back the last change, `Ctrl+Shift+Z` or `Ctrl+Y` brings it
-back. The arrows above the deck do the same, their tooltip names the change.
-Covered are assignments, pages (adding, deleting, renaming, moving) and
-background images. The editor jumps to the place that changes. Typing in
-quick succession counts as one step.
+A few things you will do often:
 
-A deleted page comes back with its sub-pages and the keys that led there.
+* **Swap:** Drag one assignment onto another.
+* **Try it out:** ▶ on the tile runs the action, so you don't have to reach for the
+  deck.
+* **Remove:** ✕ on the tile, or `Del`.
+* **Copy:** Right-click the tile, or use `Ctrl+C`, `Ctrl+X` and `Ctrl+V` as usual.
 
-The history holds 100 steps and lasts until the window is closed. Loading a
-backup or importing a profile empties it. Settings, deck sizes and deleted
-profiles are not part of it, for those there are the backups. Inside a text
-field `Ctrl+Z` applies to the text.
+If you are looking for a certain action, just type into *Search actions …*. Some
+actions only work on keys or only on dials, and it says so next to them. Plugins
+you rarely use can be collapsed with a click on their name. Drag the ⠿ handle to
+put them in the order you like.
 
-### Finding a key
+### Made a mistake?
 
-`Ctrl+F` or the magnifier above the deck searches all pages and all
-profiles: labels, actions and plugins, settings such as addresses or
-programs, and the names of pages and profiles. Second actions, steps of a
-multi action and dial stacks count too. Pick with the arrow keys, `Enter`
-jumps to the key. If no deck shows that profile, one switches to it, and the
-result says which one. Password fields are left out.
+`Ctrl+Z` takes back the last change, `Ctrl+Shift+Z` or `Ctrl+Y` brings it back. The
+arrows above the deck do the same. You can even get a deleted page back this way,
+along with its sub-pages and the keys that led there.
+
+This works for the last 100 steps, until you close the window. Restoring a backup
+or importing a profile starts the history over. Changes in the settings and deleted
+profiles are not covered by `Ctrl+Z`, that is what the
+[backups](setup.md#backup-restore-hand-over) are for.
+
+### Finding a key again
+
+With many pages it is easy to lose track. `Ctrl+F` or the magnifier above the deck
+searches all pages and profiles, for example for a label, an action or a program.
+Pick a result with the arrow keys and press `Enter`, and the editor jumps to the
+key.
 
 ## Pages and folders
 
-Both are the same thing: a page with or without a parent. The page tree left
-of the deck shows what belongs where. Sub-pages sit framed underneath their
-page, the branch of the open page is highlighted, and ↳ creates a sub-page
-directly. Rename by double click or F2, collapse branches with ▾. + at the
-top adds a page, the trash icon deletes a page together with its sub-pages
-after asking. The home page cannot be deleted. The button next to the title
-folds the whole tree into a narrow strip. For jumping around there are the
-actions of the *Streamdeck* plugin: folder, home, back, page indicator, go to
-page, next and previous page.
+When you run out of keys, add more pages. You see all of them as a tree to the left
+of the deck:
 
-**Order** you change by dragging within the tree. Dropped above or below a
-row it re-sorts, dropped onto the middle of a row it becomes a sub-page.
-Without a mouse the same works with `Alt` + `↑↓` to move and `Alt` + `←→` to
-outdent and indent. The order applies on the device as well: swiping and
-next/previous page follow it.
+* **+** at the top adds a page, **↳** adds a sub-page.
+* A double click or F2 renames a page.
+* To sort, drag a page to its new place. Drop it onto the middle of another page and
+  it becomes a sub-page of that one. On the keyboard, use `Alt` and the arrow keys.
+* The trash icon deletes a page with all its sub-pages, and asks first. Only the
+  home page always stays.
 
-**Swiping the touch strip** pages between the pages on the same level. Left
-goes forward, right goes back. Tapping stays with the action on that segment,
-only swipe gestures go to the device. Threshold, wrap-around and switching it
-off are in the settings under *Touch strip*.
+Sub-pages are handy when several pages belong together, for example everything for OBS.
+Swiping and paging then stay among those pages, and *Back* takes you up one level again.
 
-## Key logic: press, double press, hold
+To get to your pages from the deck, use the actions of the *Streamdeck* plugin:
+*Folder*, *Home*, *Back*, *Go to page*, *Next page*, *Previous page* and *Page
+indicator*. When you drag *Folder* onto a key, the sub-page is created along with
+it.
 
-Every key can carry three actions. In the properties panel you switch between
-them with the three tabs, and a dot on a tab shows which branch is used.
+If your deck has a touch strip, you can swipe as well: left for the next page, right
+for the previous one. How far you have to swipe is in the settings under *Touch
+strip*. You can also switch swiping off there.
 
-The rule: **if you do not put anything on a second branch, nothing waits.** A
-key with only one action still fires the moment you press it. Only a used
-double press buys the waiting time needed to tell whether a second press
-follows, 280 ms by default. A used hold moves the main action to the release.
-There is no way around it, because you only know afterwards whether a second
-press comes. Elgato faces the same trade-off.
+## Press, double press, hold
 
-A press counts as hold from 500 ms by default. You set both times per deck
-in the settings under *Long press threshold* and *Double press window*.
+A key can have up to three actions, one for each way of pressing it. Switch between
+them with the three tabs on the right. A dot on a tab shows you where something is
+already assigned.
 
-That has a practical consequence. Push-to-talk needs a real press *and*
-release, so those actions belong on a key without double press and without
-hold.
+If a key has only one action, it fires the moment you press it. With a double press
+it waits briefly to see whether you press again. With an action on hold it fires
+when you let go.
 
-A key press always stays with the assignment it started on. Opening a folder
-does not then fire the key that happens to sit in the same spot on the new
-page.
+You can change both times for each deck in the settings: *Double press window*
+(280 ms) and *Long press threshold* (500 ms).
+
+> **Tip for push-to-talk:** Put it on a key without double press and without hold.
+> Only then is your microphone open exactly as long as you press.
 
 ## Multi actions
 
-The *multi action* runs several steps one after another: start a program,
-wait a moment, send a hotkey, type text. The steps are a list in the
-properties. You fill it the same way you fill the deck, by **dragging actions
-from the left column straight into the list**. They drop in front of the step
-the pointer is over, or at the end if you aim below the last one. If you
-prefer clicking, use *+ Action*. *+ Delay* adds a pause. Sorting also works
-by dragging or with `Alt` + `↑↓`.
+With a *Multi action*, one key does several things in a row, for example start a
+program, wait a moment and then type a text.
 
-A **pause** is its own step and not a property of the action before it. That
-way you can move it, use it several times and switch it off on its own. Every
-step has a checkbox: switched-off steps stay in the list but do not run. When
-you are hunting for the step that hangs, that is worth more than deleting it.
+Drag *Multi action* onto a key. An empty list appears on the right, and you drag
+more actions from the left into it. *+ Action* works too. *+ Delay* adds a pause,
+and you change the order by dragging.
 
-*Repeat* runs the chain in a loop until you press again. The **toggle**
-(*Multi action switch*) has two chains: the first press runs one, the next
-runs the other, each with its own icon. Chains inside chains do not exist.
-That would be a loop nobody stops.
+Every step has a checkbox. Clear it and the step is skipped. That helps when you
+want to find out where something gets stuck.
+
+If the chain should keep running, switch on *Repeat until pressed again*.
+
+*Multi action switch* has two chains. The first press starts one, the next press
+the other. You cannot put a multi action inside another one.
 
 ## Dials
 
-**Assigning rotation directions.** Normally a dial's action gets the rotation
-as a delta and adjusts continuously: volume, brightness, position. You can
-also give **each rotation direction its own action**. Every turn then acts
-like a short press on it, left for "previous track", right for "next track".
-The tabs for this are under *dial assignment*, right next to *press*.
+Most actions on a dial adjust something when you turn it, such as the volume.
 
-* **It fires every _n_ detents**, two by default. You set it under *Trigger
-  every … detents*, from 1 to 10. A quick turn produces a dozen detents in no
-  time, and "next track" must not fire a dozen times. Counting beats
-  throttling by time: the same hand movement always gives the same result,
-  however fast it was. Changing direction resets the counter.
-* **The directions are independent.** If only one is assigned, the other
-  still goes to the base action. If you want nothing at all on the press, put
-  the *empty* action from the Streamdeck plugin on the base slot.
+**Separate actions for left and right.** Under *Dial assignment* you can give each
+direction its own action, say "previous track" on the left and "next track" on the
+right. So that a quick turn doesn't skip ten tracks at once, the action fires only
+every two detents. You change that under *Trigger every … detents*. If pressing the
+dial should do nothing at all, put the *Empty* action there.
 
-**Dial stack.** A dial can carry several assignments on top of each other. On
-the device a **long press** moves to the next entry, a short press still
-fires the action. With a stack the short press fires on release, because
-only then is it clear that it was not a long press. Every entry is a full
-assignment with its own icon, label and settings. In the editor you pick at
-the top which one you are editing. *+ Entry* adds one, ✕ next to an entry
-removes it (the first one stays). *Switch* moves to the next entry, the same
-as a long press on the device. A dial without a stack behaves as before, the
-press fires straight away.
+**Several assignments on one dial.** *+ Entry* adds more assignments to the same
+dial. On the device, a long press takes you to the next one and a short press runs
+the current one. In the editor you pick at the top which one you are editing.
 
 ## The look of a key
 
-Icon, label and background are in the properties panel under *appearance*.
+Icon, label and background are on the right under *Appearance*. The preview shows you right
+away what it looks like.
 
-**Label.** Besides text, size, colour and position there is the **font**
-(anything fontconfig knows), **bold**, *italic*, underline and alignment
-left, centre or right. Everything is drawn in the backend, so the preview in
-the GUI shows exactly what lands on the device.
+**Label.** You can use any font installed on your computer and choose size, colour,
+position and alignment.
 
-**Background image per key.** Under *background* there is **image** next to
-colour, gradient, texture and accent: upload one or pick from your own
-images, plus fitting (fill, contain, stretch) and opacity. Below full opacity
-the app lays the image onto the base colour instead of making it transparent.
-There is nothing behind a key, so it would only come out darker.
+**Background.** You can pick a colour, a gradient, a texture, the accent colour,
+transparent or an image of your own. Transparent is useful on the touch strip,
+because the page's wallpaper shows through there. On a key it is simply black.
 
-**Transparent** is also offered as a background. On a dial segment it lets
-the page's touch strip wallpaper show through. On a key it stays black.
+**Animated images.** GIFs and animated WebP and PNG files play on the key. In the
+settings you can change the frame rate or switch animations off.
 
-**Animated key images.** GIFs and animated WebP/PNG play on the key, as an
-icon and as a background. Only what actually moves is played. Every tile goes
-to the deck over USB on its own, and bandwidth is this device's scarcest
-resource. Frame rate and on/off are in the settings, 10 frames per second by
-default. The display duration comes from the file and not from a fixed rate.
+**Your own key images.** *Design key image* opens a small image editor. You crop and
+rotate a picture there and write text on it. Use the result as the whole key image
+or just as the icon.
 
-**Design a key image.** The button opens a small workshop: pick an image,
-zoom, move, rotate, background as a colour, gradient or transparent, text
-with font, size, colour, position, bold, italic and outline. Out comes a
-finished PNG of 288 × 288 pixels that you use either as the **key image** or
-as the **icon**. As a key image it becomes the key's background, and icon
-and label are switched off.
+## Screensaver
 
-**Level meter.** *Volume* and *Set volume* from the *Audio* plugin can show a
-level meter of what the device is playing right now. It is switched on by
-default and you can turn it off in the action's settings. It only measures
-while the meter is visible.
+In the settings under *Screensaver* you choose an image or a plugin that covers the
+whole deck after a while. The defaults are 600 seconds without input and 40 %
+brightness. *Show now* lets you see it right away. As soon as you press a key, your
+layout is back.
 
-## Screen saver and wallpaper
+## Wallpaper for the touch strip
 
-The **screen saver** is in the **settings**. It belongs to the whole device.
-After an idle time you set, it puts *one* image across all keys and the
-touch strip. The app renders the image onto a surface in device proportions
-and only then cuts it up, so it runs across the gaps. The preview shows
-exactly that, black gaps included. Animated GIFs play, and any input ends the
-screen saver.
+Every page can have its own wallpaper for the touch strip. Click the page in the
+page tree on the left, and you'll find the *Touch strip wallpaper* section on the
+right.
 
-You choose the fitting (*Fill (crop edges)* or *Fit entirely (black bars)*),
-the *Brightness* while it runs (40 % by default) and *Start after* (600
-seconds by default, counted from the last input on the deck). *Show now*
-starts it right away so you can check it on the device.
-
-The **touch strip wallpaper** belongs to the *page*, and each one can have
-its own. You set it in the editor: select no key, and the properties on the
-right show the page. The section only appears for hardware decks.
-
-It replaces the background of the segments wherever the segment has no
-background of its own. If you deliberately give a dial a colour or a
-gradient, that stays. The fitting offers the same two options as the screen
-saver. Opacity lets the image step back so icons and labels stay readable.
-
-A few ready-made images are one command away:
-
-```sh
-./scripts/make-wallpapers.py     # eight strips, straight into the picker
-```
-
-The sizes on a Stream Deck +: a key is 120 × 120 pixels, the touch strip
-800 × 100. One segment of it is 200 × 100, the same number Elgato's SDK
-gives. Other models report their own key size.
-
-Both take either an uploaded image or a plugin. Plugins for this carry
-`"type": "screensaver"` or `"type": "wallpaper"` in the manifest, inherit
-from `CanvasPlugin` and get nothing but a canvas. How the result is spread
-across keys and segments is the app's job.
+On the Stream Deck + it looks sharpest at 800 × 100 pixels. If icons and text are
+hard to read on it, lower the opacity a bit. Dials you have given a background of
+their own keep it.
 
 ## AI assistants (MCP)
 
-An AI assistant such as Claude can trigger keys once you release them for
-it. The inspector has *Release for AI assistants* at the bottom. Use the
-field below it to say what the key is for, for example "Mutes the
-microphone in Discord". The assistant sees that description, the label and
-the action name, and nothing else of the deck. Keys and dials can be
-released. A dial is then pushed, not turned.
+If you like, an AI assistant such as Claude can press keys for you. By default it
+may not press any. You release each one yourself: select the key, switch on *Release
+for AI assistants* at the bottom right and write down what it is for, for example
+"Mutes the microphone in Discord".
 
-Triggering works like a short press. The deck stays on the page it is
-showing, even when the key lives on another one. The profiles currently on
-a deck are reachable. An imported profile brings no releases along, only
-the person at the computer sets them.
+Of a released key the assistant sees only this description, the label and the name
+of the action. It can reach the keys of the profiles that are currently on a deck.
 
-Assistants connect through the Model Context Protocol. The settings show
-the address under *AI assistants (MCP)*, normally
-`http://127.0.0.1:8770/mcp`. For Claude Code that is
+The address to connect to is in the settings under *AI assistants (MCP)*. For Claude
+Code it looks like this:
 
 ```sh
 claude mcp add --transport http deckswitch http://127.0.0.1:8770/mcp
 ```
 
-Clients that prefer to launch a command get `deckswitch --mcp-stdio`. For
-an install from source the settings page shows the full command with the
-venv's Python. The command only relays, the backend has to be running.
-
-Access sits on the same port as the interface and, like it, is only
-reachable from this computer. Requests from a foreign web page are
-refused.
+If your program would rather start a command, you'll find that in the same place.
+All of this can only be reached from your own computer.
 
 ## The tray icon
 
-While the backend runs, an icon appears in the system tray. It shows the
-state of the first connected hardware deck: coloured when connected, paler
-when the deck is dimmed, grey when no device is connected. It offers:
+While DECK//SWITCH is running, you see a small icon in the system tray. When it is
+coloured, your deck is connected. When it is grey, none was found.
 
-* **Left click** and **middle click** open the app window. If the window is
-  not installed, the interface opens in the browser instead.
-* **Right click** opens a menu (open interface, reconnect device, quit).
-  Reconnect also refers to the first hardware deck.
-* **Scrolling** over the icon changes the brightness of that deck in steps of
-  5, between 5 and 100.
+* **Click** opens the window.
+* **Scrolling** changes the brightness of the deck.
+* **Right-click** opens a menu where you can reconnect the deck or quit
+  DECK//SWITCH.
 
-Behind it is a StatusNotifierItem over D-Bus, the standard KDE Plasma, Waybar
-and GNOME (with an extension) understand. That way the backend needs neither
-GTK nor Qt. If there is no matching tray or no session at all, on a server or
-a TTY, the icon simply does not appear. Device control keeps running. You can
-switch it off with `--no-tray`.
-
-> **Careful with other deck software.** Access to the device is exclusive. If
-> StreamController or Elgato's own software runs alongside, only one of them
-> gets the deck. The other reports "no device connected". If you have both
-> installed, let only one start automatically.
+GNOME needs an extension for icons like this. Without it only the icon is missing,
+your deck still works.

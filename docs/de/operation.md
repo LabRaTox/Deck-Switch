@@ -2,294 +2,200 @@
 
 *[English version](../en/operation.md)* · Zurück zur [Übersicht](../../README.de.md).
 
-## Editor
+Hier erfährst du, wie du dein Deck einrichtest. Für den Anfang reicht der erste
+Abschnitt. Alles andere kannst du nachlesen, wenn du es brauchst.
 
-Links stehen die Aktionen aller Plugins, in der Mitte das Deck in der
-Geometrie deines Geräts, rechts die Eigenschaften der ausgewählten Position.
+## Die erste Taste belegen
 
-* Zieh eine Aktion aus der linken Spalte auf eine Taste oder einen Dial.
-* Belegungen lassen sich untereinander per Drag & Drop tauschen.
-* Mit ▶ auf einer Kachel löst du die Aktion aus, ohne das Gerät anzufassen.
-  ✕ entfernt die Belegung.
-* Ein Rechtsklick auf eine Kachel öffnet ein Menü mit *Kopieren*,
-  *Ausschneiden*, *Einfügen* und *Löschen*. Einfügen geht nur, wenn die
-  kopierte Aktion zum Platz passt, also auf eine Taste oder einen Dial.
-  `Strg+C`, `Strg+X`, `Strg+V` und `Entf` tun dasselbe für die ausgewählte
-  Kachel.
-* Die Kachelvorschau kommt aus dem Backend. Sie zeigt genau das, was auf dem
-  Gerät steht.
+In der Mitte des Fensters siehst du dein Deck, links alle Aktionen und rechts
+die Einstellungen der Taste, die du gerade ausgewählt hast.
 
-Das Feld *Aktion suchen …* über der Liste filtert nach Name und Beschreibung
-der Aktion und nach dem Plugin. Aktionen, die nur auf einer Eingabeart
-funktionieren, tragen den Hinweis *Nur Tasten* oder *Nur Dials*. Ein Klick
-auf den Kopf eines Plugins klappt seine Gruppe zu. Die Reihenfolge der
-Plugins änderst du, indem du am Griff ⠿ im Kopf ziehst. Während einer Suche
-ist der Griff ausgeblendet.
+Zieh eine Aktion von links auf eine Taste oder einen Dial. Rechts stellst du
+ein, was sie tun soll und wie sie aussieht. Speichern musst du nicht, die
+Änderung ist gleich auf dem Gerät.
 
-### Rückgängig und Wiederholen
+In der App siehst du von einer Taste meistens nur eine Vorschau. Was sich laufend
+ändert, zum Beispiel Uhrzeiten, Messwerte oder Animationen, verfolgst du am besten
+direkt auf dem Deck.
 
-`Strg+Z` nimmt die letzte Änderung zurück, `Strg+Umschalt+Z` oder `Strg+Y`
-holt sie wieder. Die Pfeile über dem Deck tun dasselbe, ihr Hinweistext nennt
-die Änderung. Das gilt für Belegungen, Seiten (anlegen, löschen, umbenennen,
-verschieben) und Hintergrundbilder. Der Editor springt an die Stelle, an der
-sich etwas ändert. Zügiges Tippen zählt als ein Schritt.
+Ein paar Handgriffe, die du oft brauchst:
 
-Eine gelöschte Seite kommt mit ihren Unterseiten zurück und mit den Tasten,
-die dorthin führten.
+* **Tauschen:** Zieh eine Belegung auf eine andere.
+* **Ausprobieren:** ▶ auf der Kachel löst die Aktion aus, ohne dass du zum Deck
+  greifen musst.
+* **Entfernen:** ✕ auf der Kachel oder `Entf`.
+* **Kopieren:** Rechtsklick auf die Kachel, oder wie gewohnt `Strg+C`, `Strg+X`
+  und `Strg+V`.
 
-Der Verlauf fasst 100 Schritte und reicht bis zum Schließen des Fensters. Wer
-eine Sicherung einspielt oder ein Profil importiert, leert ihn. Einstellungen,
-Deckgrößen und gelöschte Profile gehören nicht dazu, dafür gibt es die
-Sicherungen. In einem Textfeld gilt `Strg+Z` dem Text.
+Suchst du eine bestimmte Aktion, tipp einfach in *Aktion suchen …*. Manche
+Aktionen gehen nur auf Tasten oder nur auf Dials, das steht dann dabei. Plugins,
+die du selten brauchst, klappst du mit einem Klick auf ihren Namen zu. Am Griff
+⠿ ziehst du sie in die Reihenfolge, die dir gefällt.
 
-### Eine Taste finden
+### Vertan?
 
-`Strg+F` oder die Lupe über dem Deck durchsucht alle Seiten und alle Profile:
-Beschriftungen, Aktionen und Plugins, Einstellungen wie Adressen oder
-Programme und die Namen von Seiten und Profilen. Zweitbelegungen, Schritte
-einer Multi-Aktion und Dial-Stapel zählen mit. Mit den Pfeiltasten wählst du,
-`Enter` springt zur Taste. Zeigt kein Deck das Profil, wechselt eines
-dorthin. Der Treffer sagt vorher, welches. Kennwortfelder bleiben außen vor.
+`Strg+Z` nimmt die letzte Änderung zurück, `Strg+Umschalt+Z` oder `Strg+Y` holt
+sie wieder. Die Pfeile über dem Deck machen dasselbe. Auch eine gelöschte Seite
+bekommst du so zurück, samt ihren Unterseiten und den Tasten, die dorthin
+führten.
+
+Das klappt für die letzten 100 Schritte, bis du das Fenster schließt. Spielst du
+eine Sicherung ein oder importierst ein Profil, beginnt der Verlauf neu.
+Änderungen in den Einstellungen und gelöschte Profile holt `Strg+Z` nicht zurück,
+dafür gibt es die
+[Sicherungen](setup.md#sichern-wiederherstellen-weitergeben).
+
+### Eine Taste wiederfinden
+
+Bei vielen Seiten verliert man leicht den Überblick. Mit `Strg+F` oder der Lupe
+über dem Deck durchsuchst du alle Seiten und Profile, zum Beispiel nach einer
+Beschriftung, einer Aktion oder einem Programm. Wähl den Treffer mit den
+Pfeiltasten aus und drück `Enter`, dann springt der Editor zur Taste.
 
 ## Seiten und Ordner
 
-Beides ist dasselbe: eine Seite mit oder ohne Elternteil. Der Seitenbaum
-links neben dem Deck zeigt, was wohin gehört. Unterseiten stehen eingerahmt
-unter ihrer Seite, der Zweig der geöffneten Seite ist farbig markiert, und
-mit ↳ legst du direkt eine Unterseite an. Umbenennen geht per Doppelklick
-oder F2, Zweige klappst du mit ▾ zu. Mit + oben legst du eine Seite an, das
-Papierkorb-Symbol löscht eine Seite samt Unterseiten nach einer Rückfrage.
-Die Startseite lässt sich nicht löschen. Der Knopf neben dem Titel klappt
-den ganzen Baum zu einem schmalen Streifen ein. Zum Springen gibt es die
-Aktionen des Plugins *Streamdeck*: Ordner, Home, Zurück, Seitenanzeige,
-Gehe zu Seite, Nächste und Vorherige Seite.
+Reichen die Tasten nicht, legst du weitere Seiten an. Links neben dem Deck siehst
+du sie alle als Baum:
 
-**Reihenfolge** änderst du im Baum durch Ziehen. Über oder unter eine Zeile
-gezogen sortiert um, mitten auf eine Zeile gezogen macht eine Unterseite
-daraus. Ohne Maus geht dasselbe mit `Alt` + `↑↓` zum Verschieben und `Alt` +
-`←→` zum Aus- und Einrücken. Die Reihenfolge gilt auch am Gerät: Wischen und
-Nächste/Vorherige Seite folgen ihr.
+* **+** oben legt eine Seite an, **↳** eine Unterseite.
+* Ein Doppelklick oder F2 benennt eine Seite um.
+* Zum Sortieren ziehst du eine Seite an ihren neuen Platz. Lässt du sie mitten
+  auf einer anderen los, wird sie deren Unterseite. Mit der Tastatur geht es mit
+  `Alt` und den Pfeiltasten.
+* Der Papierkorb löscht eine Seite mit allen Unterseiten und fragt vorher nach.
+  Nur die Startseite bleibt immer da.
 
-**Wischen auf dem Touchstrip** blättert zwischen den Seiten derselben Ebene.
-Nach links geht vorwärts, nach rechts zurück. Tippen bleibt dabei bei der
-Aktion, die auf dem Segment liegt, denn nur Wischgesten gehen ans Gerät.
-Schwelle, Umbruch und Abschalten findest du in den Einstellungen unter
-*Touchstrip*.
+Unterseiten sind praktisch, wenn mehrere Seiten zusammengehören, zum Beispiel alles
+für OBS. Beim Wischen und Blättern bleibst du dann unter diesen Seiten, und *Zurück*
+bringt dich wieder eine Ebene nach oben.
 
-## Tastenlogik: Drücken, Doppeldruck, Halten
+Damit du die Seiten auch am Deck erreichst, bringt das Plugin *Streamdeck*
+passende Aktionen mit: *Ordner*, *Home*, *Zurück*, *Gehe zu Seite*, *Nächste
+Seite*, *Vorherige Seite* und *Seitenanzeige*. Ziehst du *Ordner* auf eine Taste,
+wird die Unterseite gleich mit angelegt.
 
-Jede Taste kann drei Aktionen tragen. Im Eigenschaften-Panel schaltest du mit
-den drei Reitern dazwischen um. Ein Punkt am Reiter zeigt, welcher Zweig
-belegt ist.
+Hat dein Deck einen Touchstrip, kannst du auch wischen: nach links zur nächsten
+Seite, nach rechts zur vorherigen. Wie weit du wischen musst, stellst du in den
+Einstellungen unter *Touchstrip* ein. Dort kannst du das Wischen auch abschalten.
 
-Der Grundsatz: **Wer nichts Zweites hinterlegt, wartet auf nichts.** Eine
-Taste mit nur einer Aktion löst weiterhin im Moment des Drückens aus. Erst
-ein belegter Doppeldruck kauft sich die Wartezeit ein, die nötig ist, um zu
-erkennen, ob ein zweiter Druck folgt (voreingestellt 280 ms). Ein belegtes
-Halten verschiebt die Hauptaktion auf das Loslassen. Anders geht es nicht,
-denn ob ein zweiter Druck kommt, weiß man erst hinterher. Bei Elgato ist es
-dieselbe Abwägung.
+## Drücken, Doppeldruck, Halten
 
-Als Halten zählt ein Druck voreingestellt ab 500 ms. Beide Zeiten stellst du
-je Deck in den Einstellungen unter *Schwelle für langen Druck* und
-*Doppeldruck-Fenster* ein.
+Eine Taste kann bis zu drei Aktionen haben, eine für jede Art zu drücken. Du
+wechselst rechts über die drei Reiter zwischen ihnen. Ein Punkt am Reiter zeigt
+dir, wo schon etwas liegt.
 
-Daraus folgt etwas Praktisches: Push-to-Talk braucht echtes Drücken *und*
-Loslassen. Solche Aktionen gehören auf eine Taste ohne Doppeldruck und ohne
-Halten.
+Hat eine Taste nur eine Aktion, löst sie sofort beim Drücken aus. Mit einem
+Doppeldruck wartet sie einen kurzen Moment, ob du noch einmal drückst. Mit einer
+Aktion auf Halten löst sie erst beim Loslassen aus.
 
-Ein Tastendruck bleibt immer bei der Belegung, auf der er begonnen hat. Wer
-einen Ordner öffnet, löst nicht nachträglich die Taste aus, die auf der neuen
-Seite an derselben Stelle liegt.
+Beide Zeiten kannst du in den Einstellungen für jedes Deck anpassen:
+*Doppeldruck-Fenster* (280 ms) und *Schwelle für langen Druck* (500 ms).
+
+> **Tipp für Push-to-Talk:** Leg es auf eine Taste ohne Doppeldruck und ohne
+> Halten. Nur dann ist dein Mikrofon genau so lange offen, wie du drückst.
 
 ## Multi-Aktionen
 
-Die Aktion *Multi-Aktion* führt mehrere Schritte nacheinander aus: Programm
-starten, kurz warten, Tastenkombination schicken, Text tippen. Die Schritte
-stehen als Liste in den Eigenschaften. Gefüllt wird sie wie das Deck selbst,
-nämlich indem du **Aktionen aus der linken Spalte direkt in die Liste
-ziehst**. Abgelegt wird vor dem Schritt, über dem der Zeiger steht, und am
-Ende, wenn du unter den letzten zielst. Wer lieber klickt, nimmt *+ Aktion*.
-*+ Pause* hängt eine Pause an. Sortieren geht ebenfalls durch Ziehen oder mit
-`Alt` + `↑↓`.
+Mit einer *Multi-Aktion* erledigt eine Taste mehrere Dinge nacheinander, zum
+Beispiel ein Programm starten, kurz warten und dann einen Text tippen.
 
-Eine **Pause** ist ein eigener Schritt und keine Eigenschaft der Aktion
-davor. So kannst du sie verschieben, mehrfach einsetzen und einzeln
-abschalten. Jeder Schritt hat einen Haken: Abgeschaltete Schritte bleiben
-stehen, laufen aber nicht mit. Beim Suchen, welcher Schritt hakt, ist das
-mehr wert als ein Löschen.
+Zieh *Multi-Aktion* auf eine Taste. Rechts erscheint eine leere Liste, in die du
+weitere Aktionen von links hineinziehst. *+ Aktion* geht auch. Mit *+ Pause*
+fügst du eine Wartezeit ein, und die Reihenfolge änderst du durch Ziehen.
 
-*Wiederholen* lässt die Kette in Schleife laufen, bis du erneut drückst. Der
-**Umschalter** (*Multi-Aktion (Umschalter)*) hat zwei Ketten: Der erste Druck
-läuft die eine ab, der nächste die andere, jede mit eigenem Symbol. Ketten in
-Ketten gibt es nicht. Das wäre eine Schleife, die niemand mehr anhält.
+Jeder Schritt hat einen Haken. Nimmst du ihn weg, wird der Schritt übersprungen.
+Das hilft, wenn du herausfinden willst, an welcher Stelle etwas hakt.
+
+Soll die Kette immer wieder laufen, schalte *Wiederholen, bis erneut gedrückt
+wird* ein.
+
+*Multi-Aktion (Umschalter)* hat zwei Ketten. Der erste Druck startet die eine,
+der nächste die andere. Eine Multi-Aktion in einer anderen geht nicht.
 
 ## Dials
 
-**Drehrichtungen belegen.** Normalerweise bekommt die Aktion eines Dials das
-Drehen als Delta und regelt damit stufenlos: Lautstärke, Helligkeit,
-Position. Du kannst aber auch **je Drehrichtung eine eigene Aktion**
-hinterlegen. Dann wirkt jede Drehung wie ein kurzer Druck darauf, links
-„vorheriger Titel", rechts „nächster Titel". Die Reiter dafür stehen unter
-*Dial-Belegung*, gleich neben *Drücken*.
+Die meisten Aktionen auf einem Dial regeln beim Drehen etwas, zum Beispiel die
+Lautstärke.
 
-* **Ausgelöst wird nach je _n_ Rasten** (voreingestellt 2). Einstellen
-  kannst du das unter *Auslösen alle … Rasten*, von 1 bis 10. Ein zügiger
-  Dreh erzeugt schnell ein Dutzend Rasten, und „nächster Titel" darf nicht
-  ein Dutzend Mal feuern. Gezählt wird, nicht nach Zeit gedrosselt: So führt
-  dieselbe Handbewegung immer zum selben Ergebnis, egal wie schnell sie war.
-  Ein Richtungswechsel setzt den Zähler zurück.
-* **Die Richtungen sind unabhängig.** Ist nur eine belegt, geht die andere
-  weiterhin an die Grundaktion. Wer auf dem Druck gar nichts haben will, legt
-  die Aktion *Leer* aus dem Streamdeck-Plugin auf den Grundplatz.
+**Links und rechts getrennt belegen.** Unter *Dial-Belegung* kannst du jeder
+Drehrichtung eine eigene Aktion geben, etwa links „vorheriger Titel“ und rechts
+„nächster Titel“. Damit ein schneller Dreh nicht gleich zehn Titel überspringt,
+löst die Aktion nur alle zwei Rasten aus. Das änderst du unter *Auslösen alle …
+Rasten*. Soll beim Drücken gar nichts passieren, leg dort die Aktion *Leer* ab.
 
-**Dial-Stack.** Auf einem Dial können mehrere Belegungen übereinander liegen.
-Am Gerät schaltet **langes Drücken** zum nächsten Eintrag weiter, kurzes
-Drücken löst weiterhin die Aktion aus. Mit Stack löst der kurze Druck beim
-Loslassen aus, denn erst dann steht fest, dass es kein langer Druck war.
-Jeder Eintrag ist eine vollwertige Belegung mit eigenem Symbol, eigener
-Beschriftung und eigenen Einstellungen. Im Editor wählst du oben aus, welchen
-davon du gerade bearbeitest. *+ Eintrag* fügt einen hinzu, ✕ neben einem
-Eintrag entfernt ihn (der erste bleibt). *Weiterschalten* springt zum
-nächsten Eintrag, genau wie langes Drücken am Gerät. Ein Dial ohne Stack
-verhält sich wie vorher, dort löst der Druck sofort aus.
+**Mehrere Belegungen auf einem Dial.** Mit *+ Eintrag* legst du weitere
+Belegungen auf denselben Dial. Am Gerät kommst du mit einem langen Druck zur
+nächsten, ein kurzer Druck löst die aktuelle aus. Im Editor wählst du oben, welche
+du gerade bearbeitest.
 
 ## Aussehen einer Taste
 
-Symbol, Beschriftung und Hintergrund stehen im Eigenschaften-Panel unter
-*Aussehen*.
+Rechts unter *Aussehen* stellst du Symbol, Beschriftung und Hintergrund ein. In der
+Vorschau siehst du gleich, wie das aussieht.
 
-**Beschriftung.** Neben Text, Größe, Farbe und Position gibt es die
-**Schriftart** (alles, was fontconfig kennt), **fett**, *kursiv*,
-unterstrichen und die Ausrichtung links, mittig oder rechts. Gezeichnet wird
-im Backend, deshalb zeigt die Vorschau in der GUI genau das, was auf dem
-Gerät landet.
+**Beschriftung.** Du kannst jede Schriftart nehmen, die auf deinem Rechner
+installiert ist, und Größe, Farbe, Position und Ausrichtung wählen.
 
-**Hintergrundbild pro Taste.** Unter *Hintergrund* gibt es neben Farbe,
-Verlauf, Textur und Akzent auch **Bild**: hochladen oder aus deinen eigenen
-Bildern wählen, dazu Einpassung (füllend, ganz zeigen, verzerren) und
-Deckkraft. Unter voller Deckkraft legt die App das Bild auf den Grundton und
-macht es nicht einfach durchsichtig. Auf einer Taste liegt ja nichts
-dahinter, es käme sonst nur dunkler an.
+**Hintergrund.** Zur Auswahl stehen Farbe, Verlauf, Textur, Akzent, Transparent
+und ein eigenes Bild. Transparent lohnt sich auf dem Touchstrip, weil dort das
+Hintergrundbild der Seite durchscheint. Auf einer Taste ist es einfach schwarz.
 
-Als Hintergrund gibt es außerdem **Transparent**. Auf einem Dial-Segment
-scheint damit das Touchstrip-Hintergrundbild der Seite durch. Auf einer
-Taste bleibt es schwarz.
+**Animierte Bilder.** GIFs und animierte WebP- und PNG-Dateien laufen auf der
+Taste ab. In den Einstellungen kannst du die Bildrate ändern oder Animationen
+ganz abschalten.
 
-**Animierte Tastenbilder.** GIFs und animierte WebP/PNG laufen auf der Taste
-ab, als Symbol wie als Hintergrund. Abgespielt wird nur, was sich wirklich
-bewegt. Jede Kachel geht einzeln über USB zum Deck, und die Bandbreite ist
-das knappste Gut dieses Geräts. Bildrate und Ein/Aus stehen in den
-Einstellungen, voreingestellt sind 10 Bilder pro Sekunde. Die Anzeigedauer
-kommt aus der Datei und nicht aus einer festen Rate.
+**Eigene Tastenbilder.** *Tastenbild gestalten* öffnet einen kleinen Bildeditor.
+Dort schneidest du ein Bild zu, drehst es und schreibst Text darauf. Das Ergebnis
+übernimmst du als ganzes Tastenbild oder nur als Symbol.
 
-**Tastenbild gestalten.** Der Knopf öffnet eine kleine Werkstatt: Bild
-wählen, zoomen, verschieben, drehen, Hintergrund als Farbe, Verlauf oder
-transparent, Text mit Schriftart, Größe, Farbe, Position, fett, kursiv und
-Rand. Heraus kommt ein fertiges PNG mit 288 × 288 Pixeln, das du entweder
-als **Tastenbild** übernimmst oder als **Symbol**. Als Tastenbild wird es
-zum Hintergrund der Taste, Symbol und Beschriftung sind dann aus.
+## Bildschirmschoner
 
-**Pegelanzeige.** *Lautstärke* und *Lautstärke setzen* aus dem Plugin
-*Audio* können einen Pegel dessen zeigen, was gerade aus dem Gerät kommt.
-Die Anzeige ist voreingestellt an und lässt sich in den Einstellungen der
-Aktion abschalten. Gemessen wird nur, solange sie zu sehen ist.
+In den Einstellungen unter *Bildschirmschoner* wählst du ein Bild oder ein
+Plugin, das nach einer Weile über das ganze Deck läuft. Voreingestellt sind
+600 Sekunden ohne Eingabe und 40 % Helligkeit. Mit *Jetzt zeigen* siehst du
+sofort, wie es aussieht. Sobald du eine Taste drückst, ist deine Belegung wieder
+da.
 
-## Bildschirmschoner und Hintergrundbild
+## Hintergrundbild für den Touchstrip
 
-Der **Bildschirmschoner** steht in den **Einstellungen**. Er gehört zum
-ganzen Gerät. Nach einer einstellbaren Ruhezeit legt er *ein* Bild über alle
-Tasten und den Touchstrip. Das Motiv rechnet die App dafür auf eine Fläche
-in Geräteproportionen und zerschneidet es erst dann, damit es über die Stege
-hinweg durchläuft. Die Vorschau zeigt genau das, samt der schwarzen Fugen.
-Animierte GIFs laufen ab, und jede Eingabe beendet den Schoner.
+Jede Seite kann ein eigenes Hintergrundbild für den Touchstrip haben. Klick die
+Seite links im Seitenbaum an, dann findest du rechts den Abschnitt
+*Hintergrundbild Touchstrip*.
 
-Einstellen kannst du das Einpassen (*Füllen (Ränder abschneiden)* oder
-*Ganz zeigen (schwarze Ränder)*), die *Helligkeit*, solange er läuft
-(voreingestellt 40 %), und *Starten nach* (voreingestellt 600 Sekunden,
-gezählt ab der letzten Eingabe am Deck). *Jetzt zeigen* startet ihn sofort,
-damit du ihn am Gerät prüfen kannst.
-
-Das **Hintergrundbild des Touchstrips** gehört dagegen zur *Seite*, jede kann
-ein eigenes haben. Eingestellt wird es im Editor: Wähle keine Taste aus, dann
-zeigen die Eigenschaften rechts die Seite. Den Abschnitt gibt es nur bei
-Hardware-Decks.
-
-Es ersetzt den Grund der Segmente überall dort, wo für das Segment kein
-eigener Hintergrund gewählt ist. Gibst du einem Dial bewusst eine Farbe oder
-einen Verlauf, bleibt die erhalten. Beim Einpassen gibt es dieselben zwei
-Möglichkeiten wie beim Schoner. Über die Deckkraft tritt das Bild zurück,
-damit Symbole und Beschriftungen lesbar bleiben.
-
-Ein paar fertige Motive gibt es auf Zuruf:
-
-```sh
-./scripts/make-wallpapers.py     # acht Streifen, direkt in die Auswahl
-```
-
-Die Maße beim Stream Deck +: Eine Taste hat 120 × 120 Pixel, der Touchstrip
-800 × 100. Ein Segment davon ist 200 × 100, dieselbe Zahl nennt auch Elgatos
-SDK. Andere Modelle melden ihre eigene Tastengröße.
-
-Beide nehmen entweder ein hochgeladenes Bild oder ein Plugin. Plugins dafür
-tragen `"type": "screensaver"` oder `"type": "wallpaper"` im Manifest, erben
-von `CanvasPlugin` und bekommen nur eine Leinwand. Wie das Ergebnis auf
-Tasten und Segmente verteilt wird, macht die App.
+Am schärfsten wird es beim Stream Deck + mit 800 × 100 Pixeln. Sind Symbole und
+Texte darauf schlecht zu lesen, nimm die Deckkraft etwas zurück. Dials, denen du
+einen eigenen Hintergrund gegeben hast, behalten ihn.
 
 ## KI-Assistenten (MCP)
 
-Ein KI-Assistent wie Claude kann Tasten auslösen, wenn du sie dafür
-freigibst. Im Inspector steht dazu unten *Für KI-Assistenten freigeben*.
-Schreib in das Feld darunter, wofür die Taste da ist, etwa „Schaltet das
-Mikrofon in Discord stumm“. Der Assistent sieht nur diese Beschreibung, die
-Beschriftung und den Namen der Aktion, sonst nichts vom Deck. Freigeben
-lassen sich Tasten und Dials. Ein Dial wird dann gedrückt, nicht gedreht.
+Wenn du magst, kann ein KI-Assistent wie Claude Tasten für dich drücken.
+Voreingestellt darf er das bei keiner. Du gibst jede einzeln frei: Taste
+auswählen, rechts unten *Für KI-Assistenten freigeben* einschalten und
+dazuschreiben, wofür sie da ist, etwa „Schaltet das Mikrofon in Discord stumm“.
 
-Ausgelöst wird wie mit einem kurzen Druck. Das Deck bleibt dabei auf der
-Seite, die es gerade zeigt, auch wenn die Taste auf einer anderen liegt.
-Erreichbar sind die Profile, die gerade auf einem Deck liegen. Ein
-importiertes Profil bringt keine Freigaben mit, die setzt nur, wer am
-Rechner sitzt.
+Der Assistent sieht von einer freigegebenen Taste nur diese Beschreibung, die
+Beschriftung und den Namen der Aktion. Er erreicht die Tasten der Profile, die
+gerade auf einem Deck liegen.
 
-Angebunden wird über das Model Context Protocol. Die Adresse steht in den
-Einstellungen unter *KI-Assistenten (MCP)*, normalerweise
-`http://127.0.0.1:8770/mcp`. Für Claude Code reicht
+Die Adresse zum Verbinden steht in den Einstellungen unter *KI-Assistenten
+(MCP)*. Für Claude Code sieht das so aus:
 
 ```sh
 claude mcp add --transport http deckswitch http://127.0.0.1:8770/mcp
 ```
 
-Clients, die lieber einen Befehl starten, bekommen `deckswitch --mcp-stdio`.
-Bei einer Installation aus dem Quellcode nennt die Einstellungsseite den
-vollständigen Befehl mit dem Python der venv. Der Befehl reicht nur weiter,
-das Backend muss laufen.
+Will dein Programm lieber einen Befehl starten, findest du ihn an derselben
+Stelle. Erreichbar ist das alles nur von deinem eigenen Rechner aus.
 
-Der Zugang hängt am selben Port wie die Oberfläche und ist wie sie nur auf
-diesem Rechner erreichbar. Anfragen aus einer fremden Webseite weist er ab.
+## Das Symbol in der Leiste
 
-## Symbol in der Leiste
+Solange DECK//SWITCH läuft, siehst du in der Leiste ein kleines Symbol. Ist es
+farbig, ist dein Deck verbunden. Ist es grau, wurde keins gefunden.
 
-Läuft das Backend, erscheint ein Symbol im Systemabschnitt der Leiste. Es
-zeigt den Zustand des ersten verbundenen Hardware-Decks: farbig, wenn es
-verbunden ist, blasser, wenn es abgedunkelt ist, und grau, wenn kein Gerät
-verbunden ist. Es bietet:
+* **Klick** öffnet das Fenster.
+* **Scrollen** ändert die Helligkeit des Decks.
+* **Rechtsklick** öffnet ein Menü, über das du das Deck neu verbinden oder
+  DECK//SWITCH beenden kannst.
 
-* **Linksklick** und **Mittelklick** öffnen das Fenster der App. Ist das
-  Fenster nicht installiert, öffnet sich die Oberfläche stattdessen im
-  Browser.
-* **Rechtsklick** öffnet ein Menü (Oberfläche öffnen, Gerät neu verbinden,
-  Beenden). Neu verbunden wird ebenfalls das erste Hardware-Deck.
-* **Scrollen** über dem Symbol ändert die Helligkeit dieses Decks in
-  Fünferschritten zwischen 5 und 100.
-
-Dahinter steckt ein StatusNotifierItem über D-Bus, der Standard, den KDE
-Plasma, Waybar und GNOME (mit Erweiterung) verstehen. Damit braucht das
-Backend weder GTK noch Qt. Gibt es keine passende Leiste oder gar keine
-Sitzung, etwa auf einem Server oder im TTY, fällt das Symbol einfach weg. Die
-Gerätesteuerung läuft weiter. Abschalten kannst du es mit `--no-tray`.
-
-> **Achtung bei anderer Deck-Software.** Der Zugriff auf das Gerät ist
-> exklusiv. Läuft parallel etwa StreamController oder Elgatos eigene
-> Software, bekommt nur eine von beiden das Deck. Die andere meldet „kein
-> Gerät verbunden". Wenn du beide installiert hast, lass nur eine automatisch
-> starten.
+Unter GNOME brauchst du für solche Symbole eine Erweiterung. Ohne sie fehlt nur
+das Symbol, dein Deck funktioniert trotzdem.

@@ -3,6 +3,11 @@
 *[Deutsche Fassung](../de/development.md)* · Back to the
 [overview](../../README.md).
 
+Great that you want to have a look at the code! This page tells you where to find
+things, how to start a development environment and what to watch out for. If you only
+want to build a plugin, [Writing your own plugins](plugin-development.md) is all you
+need. If you have questions, ask on our [Discord server](https://discord.gg/2ckNnCZ4wq).
+
 ## Project layout
 
 ```
@@ -14,14 +19,17 @@ backend/
     runtime.py           shared things: config, plugins, services, discovery
     deck.py              one deck: page, key logic, drawing, screen saver
     device.py            HID handling, reconnecting
+    page_state.py        remembers the last open page of each deck
     events.py            event bus between runtime, plugins and GUI
     paths.py             where configuration, data and bundled files live
     texte.py             texts for the interface in the chosen language
     locales/             the language files (de.json, en.json)
-    server.py            REST + WebSocket for the GUI (127.0.0.1 only)
+    server.py            REST + WebSocket for the window (127.0.0.1 only)
+    api_docs.py          the descriptions for /api/docs
     netserver.py         network decks: second, tiny application for the LAN
     netauth.py           passwords, sessions, brake against guessing
     virtualdeck.py       deck without hardware, images go to memory
+    mcp.py               interface for AI assistants (MCP)
     tray.py              tray icon (StatusNotifierItem)
     plugins/base.py      plugin API (the only file plugin authors need)
     plugins/loader.py    finds, loads and registers plugins
@@ -44,24 +52,24 @@ packaging/               udev rules, systemd units (checkout and package),
                          menu entry, window launcher (deckswitch-gui.sh),
                          URL handler
   aur/                   PKGBUILD for the Arch package
+  deb/                   parts of the Debian package
   overlay/               the virtual deck as a QML overlay
 scripts/                 installation, start, removal, release files (shell),
                          helpers for images and plugin archives (Python)
 docs/                    this documentation
 ```
 
-`runtime.py` and `deck.py` split the work by a simple rule. What several
-devices share (config, plugins, services) belongs to the runtime. What
-belongs to one device (current page, pressed keys, screen saver, dial stack,
-running chains) belongs to the deck. Two connected decks are therefore two
-sessions on the same plugins.
+Not sure whether something is in `runtime.py` or `deck.py`? Everything several devices
+share (config, plugins, services) is in the runtime. Everything that concerns a single
+device (current page, pressed keys, screensaver, dial stack, running chains) is in the
+deck.
 
 ## User data
 
 | Path | Contents |
 | --- | --- |
 | `~/.config/deckswitch/config.json` | decks, profiles, assignments, settings |
-| `~/.config/deckswitch/discord-token.json` | Discord access token (0600) |
+| `~/.config/deckswitch/*-token.json` | sign-ins of plugins such as Discord, Twitch and YouTube (0600) |
 | `~/.config/deckswitch/store-token` | sign-in for the plugin store (0600) |
 | `~/.local/share/deckswitch/backups/` | earlier states of the configuration |
 | `~/.local/share/deckswitch/uploads/` | your own icons and key backgrounds |
@@ -73,41 +81,43 @@ sessions on the same plugins.
 | `~/.cache/deckswitch/fensterstart` | how the window starts on this system ([setup.md](setup.md#when-the-window-does-not-open)) |
 | `~/.config/systemd/user/deckswitch.service` | service for start at login, only in a checkout or one-command install (the package brings its own) |
 
-The two image stores are separate because an 800 × 100 strip is useless as an
-icon and would only get in the way in the icon picker.
+The plugin folders have running numbers (`0001`, `0002`, …), so that an archive can't
+decide what a folder on the disk is called. Which plugin is inside is in its
+`manifest.json`. In older installations the folders are still named after the plugin id,
+and that keeps working.
 
-The plugin folders are named after a running number (`0001`, `0002`, …). That
-way no archive decides what a folder on your disk is called. Which plugin is
-inside is in its `manifest.json`. Older installations still have folders
-named after the plugin id, and both forms work.
-
-Before every write the previous state of the configuration goes into the
-backup folder, at most one per hour. Every state stays for 24 hours. After
-that only the last one of each day is kept, and after 7 days it is deleted.
-No more than 30 states stay in total. An assignment is hours of manual work
-and lives in exactly one file.
+Before writing, the previous state of the configuration goes into the backup folder, at
+most once per hour. After 24 hours only the last state of each day is kept, and after 7
+days that one is deleted too. There are never more than 30 states.
 
 ## Development
 
+If DECK//SWITCH is already running, stop it first. Only one backend can use the port and
+the Stream Deck:
+
 ```sh
+systemctl --user stop deckswitch
 ./scripts/dev.sh     # backend + Vite with hot reload (GUI on :5173)
 ```
 
-The script starts the backend with `--dev`. Only then does the Vite server
-count as an allowed origin. In normal operation it would be a wide open door:
-anyone running something on port 5173 could otherwise read the whole
-interface, credentials in the plugin settings included.
+Ctrl+C stops it, `systemctl --user start deckswitch` starts the app again. The script
+works with your real configuration.
 
-The HTTP interface is documented at <http://127.0.0.1:8770/api/docs>.
+This is the only way to get the interface in a browser, the regular backend doesn't
+serve it. The script starts the backend with `--dev`, and only then may the Vite server
+access it. Leave the switch out in everyday use. Otherwise anything running on port 5173
+could read the whole interface, including the credentials in the plugin settings.
+
+The HTTP interface is documented at <http://127.0.0.1:8770/api/docs>. If you add an
+endpoint, put its description into `api_docs.py`.
 
 Backend log: `~/.local/share/deckswitch/deckswitch.log`, or
 `journalctl --user -u deckswitch -f` with the systemd service.
 
 ### Tests
 
-The suites under `backend/tests/` create real decks, profiles and pages. They
-need a config directory of their own, and a fresh one per suite. Otherwise
-the next suite sees the pages of the previous one:
+The suites under `backend/tests/` create real decks, profiles and pages. Give each one a
+fresh config directory, otherwise it sees the pages of the previous one:
 
 ```sh
 cd backend
@@ -117,108 +127,96 @@ for f in tests/*_test.py; do
 done
 ```
 
-Without `XDG_CONFIG_HOME` set they abort by themselves and leave the real
-configuration alone. `XDG_DATA_HOME` keeps backups, uploads and the log out
-of your real data folder.
+If you forget `XDG_CONFIG_HOME`, they abort by themselves and leave your real
+configuration alone. `XDG_DATA_HOME` keeps backups, uploads and the log out of your real
+data folder.
 
-Suites for store plugins load the plugin from `plugin-sources/` next to
-`backend/`. That folder is not part of the repository. In a fresh clone
-these suites skip themselves.
+Some suites need something you may not have. They skip themselves in that case:
 
-`hotkey_test.py` talks to the `kglobalaccel` of the running session.
-Otherwise none of it would be tested, only imitated. The suite unregisters
-its shortcuts at the end and skips itself when Plasma is not running.
-
-`store_test.py` starts a real plugin store server and runs the whole chain:
-upload, catalogue, download with checksum. It needs the store's source next
-to this repository. If it is missing, the suite skips itself.
+* Suites for store plugins load the plugin from `plugin-sources/` next to `backend/`.
+  That folder is not part of the repository.
+* `hotkey_test.py` needs a running Plasma session. The suite unregisters its shortcuts at
+  the end.
+* `store_test.py` starts a real plugin store and needs its source code next to this
+  repository.
 
 ### GUI
 
-Type checking runs **only** through `npm run build` (`tsc -b`). A
-`tsc --noEmit` passes without doing anything in this project, because
-`tsconfig.json` is nothing but a container of project references.
+Check the types with `npm run build`. A `tsc --noEmit` never reports an error in this
+project, because `tsconfig.json` only points to other projects.
 
 ### Version
 
-The application version lives in **`backend/deckswitch/__init__.py`** and
-nowhere else by hand:
+The version in `backend/deckswitch/__init__.py` is the one that counts. `pyproject.toml`
+reads it from there, and Tauri takes the number from `Cargo.toml`. To raise it:
 
-* `pyproject.toml` reads it from there via `[tool.setuptools.dynamic]`.
-* The server sends it as `version` in `/api/state`, and the interface shows
-  the number at the bottom of the settings. That is the version of the
-  **backend**: with a network deck the interface may well run on a different
-  machine.
-* `gui/src-tauri/tauri.conf.json` has **no** `version` field. Tauri then
-  takes the number from `Cargo.toml`.
-* Rust and npm cannot read the Python file. The number is repeated there, and
-  `backend/tests/version_test.py` enforces that it matches.
+1. Change it in `backend/deckswitch/__init__.py`, `gui/src-tauri/Cargo.toml` and
+   `gui/package.json`.
+2. Run `backend/tests/version_test.py`. The suite checks that all three match.
 
-To raise it: `__init__.py`, `gui/src-tauri/Cargo.toml`, `gui/package.json`,
-then run `version_test.py`. For a release `pkgver` in `packaging/aur/PKGBUILD`
-changes as well, and so does the versioned download address in the Arch
-section of [setup.md](setup.md#arch-and-cachyos). The `sha256sums` in the
-PKGBUILD can only be filled in once the tarball for the tag exists.
-`bundled-library.patch` next to the PKGBUILD is for 1.5.0 only and goes away with
-the next version, together with its call in `prepare()`.
+For a release you also change:
 
-Separate from all of this are **`CONFIG_VERSION`** in `config.py` (the schema
-level of the configuration, bumped only for migrations) and the **plugin
-versions** in their manifests. Those belong to the respective plugin and not
-to the application.
+* `pkgver` in `packaging/aur/PKGBUILD`
+* the versioned download address in the Arch section of
+  [setup.md](setup.md#arch-and-cachyos), in both languages
+* the `sha256sums` in the PKGBUILD, once the tarball for the tag exists
+
+`bundled-library.patch` next to the PKGBUILD is for 1.5.0 only. Delete it with the next
+version, together with its call in `prepare()`.
+
+Two things are counted separately: `CONFIG_VERSION` in `config.py`, which only goes up
+when the configuration is migrated, and the versions of the plugins in their manifests.
 
 ### About the scripts
 
-The installation scripts (`get.sh`, `install.sh`, `fetch-release.sh`,
-`build-release-files.sh`) need `bash`. The other shell scripts (`dev.sh`,
-`start-backend.sh`, `start-gui.sh`, `delete.sh`, `install-service.sh`,
-`install-desktop-entry.sh`, `install-url-handler.sh`) are POSIX `sh`. None of
-them needs fish. Their output is in English, except `install-desktop-entry.sh`,
-which reports in German. Some comments are in German.
+`get.sh`, `install.sh`, `fetch-release.sh`, `build-release-files.sh` and `build-deb.sh`
+need `bash`, the other shell scripts run with any POSIX shell. You don't have to activate
+the venv, the scripts call `.venv/bin/python` directly.
 
-Next to them are Python helpers. `make-icon.py`, `make-plugin-icons.py`,
-`make-wallpapers.py` and `make-plugin-screenshots.py` generate the app icon,
-plugin icons, touch strip wallpapers and plugin screenshots.
-`package_plugins.py` packs plugin sources into ZIP archives.
+For images and plugin archives there are helpers in Python:
 
-The venv is never "activated". The scripts call `.venv/bin/python` directly,
-and that is independent of the shell. Activating it by hand works all the
-same:
-
-| Shell | Command |
+| Script | What it does |
 | --- | --- |
-| bash, zsh, sh | `source .venv/bin/activate` |
-| fish | `source .venv/bin/activate.fish` |
+| `make-icon.py` | the app icon |
+| `make-plugin-icons.py` | icons of the bundled plugins, only one of them if you add a name |
+| `make-plugin-screenshots.py` | images for the detail view of the plugins |
+| `make-wallpapers.py` | eight ready-made wallpapers for the touch strip, straight into your picker |
+| `package_plugins.py` | packs plugin sources into ZIP archives |
 
 ## On security
 
-The server for the interface binds to `127.0.0.1` only. That protects against
-the network but not against the browser, because every web page you have open
-runs on the same machine. Hence three bolts:
+The server for the window only listens on `127.0.0.1`. That keeps out everyone on the
+network. A web page you have open runs on your computer too, though. So there are more
+checks:
 
-* **CORS** restricted to a fixed list of origins rather than `*`.
-* An **origin guard** in front of every modifying request. CORS alone does
-  not help there, because a "simple" request goes out without a preflight and
-  the browser only blocks reading the response *afterwards*.
-* An **origin check on the WebSocket**. That one is needed separately:
-  WebSockets are not subject to the same-origin policy, and the CORS layer
-  never sees the handshake.
+* **Host:** Only requests to `127.0.0.1`, `localhost`, `::1` or the configured host are
+  answered.
+* **CORS** only allows a fixed list of origins.
+* **Origin:** Requests that change something are rejected if they come from a foreign
+  origin. CORS alone only stops a web page from reading the answer, the request itself
+  still arrives.
+* **WebSocket:** The origin is checked separately here, because CORS doesn't apply to it.
 
-Without an `Origin`, so from the command line or your own scripts, everything
-stays open. The bolt is aimed at the browser and not at you.
+Requests without an `Origin`, for example from your own scripts, are allowed.
 
-Network decks deliberately run in a **separate application on a separate
-port** that cannot change anything. Details in
-[decks.md](decks.md#network-deck).
+**Network decks** run in a small application of their own (`netserver.py`) on a separate
+port. All it can do is sign in, show tiles and press keys. There are no endpoints for
+changing anything. If you work on it, please keep it that way.
 
-A plugin from the **store** is checked against the checksum from the
-catalogue while downloading. If it does not match, the app does not unpack it
-at all.
+* The password is derived with PBKDF2-HMAC-SHA256 (210,000 rounds, its own salt) and never
+  stored in plain text.
+* After signing in, a token is valid for twelve hours and for exactly one deck. A new
+  password disconnects everyone.
+* After five failed attempts the address is locked for five minutes. Every failed attempt
+  also costs half a second.
+* Without a password a deck is not offered. If there is no active network deck, the port is
+  closed.
+* The connection is not encrypted.
 
-What this does **not** provide: a plugin is program code with your
-privileges, and an imported configuration can bring `shell command`
-assignments with it. Both ask before being taken over, but what is checked is
-the origin of the request and not the content.
+**Plugins and imports:** A plugin from the store is only unpacked if the checksum from the
+catalogue matches. Even so, a plugin is program code with the user's rights, and an
+imported configuration can contain shell commands. That is why the app asks first. It
+doesn't check the content.
 
 ## Known limits
 
@@ -269,16 +267,10 @@ the origin of the request and not the content.
 | **Installation** | [`uv`](https://github.com/astral-sh/uv) for the Python environment and the packages of plugins |
 | **Icons** | [Tabler Icons](https://tabler.io/icons) (MIT), wired in as an ordinary icon set plugin |
 
-Without [`python-elgato-streamdeck`](https://github.com/abcminiuser/python-elgato-streamdeck)
-by Dean Camera this project would not exist. All of the device handling
-builds on it.
-
 ## About the name
 
-**DECK//SWITCH** is the display name: window title, header, tray. The two
-slashes are in the accent colour and belong to the wordmark.
-
-Technically the project is called `deckswitch`:
+What you see everywhere is **DECK//SWITCH**, with the slashes in the accent colour. In file
+names and in the code the project is called `deckswitch`:
 
 | | |
 | --- | --- |
@@ -286,5 +278,3 @@ Technically the project is called `deckswitch`:
 | configuration | `~/.config/deckswitch/` |
 | data | `~/.local/share/deckswitch/` |
 | Python package | `backend/deckswitch/` |
-
-That is the usual split. "VLC media player" is just `vlc` in the terminal.

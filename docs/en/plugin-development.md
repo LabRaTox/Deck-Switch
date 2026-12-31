@@ -3,18 +3,22 @@
 *[Deutsche Fassung](../de/plugin-development.md)* · Back to the
 [overview](../../README.md).
 
-There are four kinds, and the manifest field `type` says which one a plugin
-is. **Action plugins** (`action`) drive keys, dials and touch strip
-segments. **Icon set plugins** (`iconset`) merely supply SVGs for the icon
-picker. **Screensaver plugins** (`screensaver`) paint the whole deck while
-the screensaver runs, **wallpaper plugins** (`wallpaper`) paint the
-background of the touch strip. The last two do not appear in the action
-library, you choose them in the settings.
+Do you have an idea for a plugin? Go for it! All you need is a bit of Python. The quickest
+way is to start with the [counter](#action-plugin) below and change it step by step. The
+bundled plugins under `backend/plugins/` make good templates too, they are built just like
+yours.
 
-Plugins live in `~/.local/share/deckswitch/plugins/`. Every folder there
-carries a running number, and which plugin is inside is in its
-`manifest.json`. The bundled plugins under `backend/plugins/` are built
-identically and serve well as templates.
+There are four kinds. Which one your plugin is goes into the manifest as `type`:
+
+| `type` | What it does |
+| --- | --- |
+| `action` | actions for keys, dials and the touch strip |
+| `iconset` | icons for the icon picker, without any code |
+| `screensaver` | paints over the whole deck as a screensaver |
+| `wallpaper` | paints the background of the touch strip |
+
+If you get stuck, feel free to ask on our
+[Discord server](https://discord.gg/2ckNnCZ4wq).
 
 ---
 
@@ -98,8 +102,8 @@ my-counter/
 }
 ```
 
-The `settings_schema` matters: **the interface builds its form from that
-alone**. A plugin does not have to add anything on the GUI side.
+The app builds the settings form from the `settings_schema`. So you don't have to do
+anything about the interface.
 
 Field types: `text`, `number`, `bool`, `select`, `color`, `path`, `file`,
 `hotkey` (a capture field for key combinations), `password`. For `select`
@@ -190,15 +194,13 @@ class CounterPlugin(ActionPlugin):
         return str(ctx.scratch.get("value", 0))
 ```
 
-That is all. Drawing goes through the shared layout: background, icon
-(matching the state), label underneath. Icon, sizes, colours and background
-are set by the user in the interface, without the plugin doing anything for
-it.
+You don't need more than that. The app draws background, icon and text for you, and
+everyone sets the look in the editor themselves.
 
 ## The hooks
 
-All of them are optional. Not every hook may be `async def`, the right
-column says which form the app expects.
+Hooks are the methods the app calls in your plugin. Only write the ones you need. Not every
+hook may be `async def`, the right column tells you which form the app expects.
 
 | Hook | When | Form |
 | --- | --- | --- |
@@ -229,7 +231,7 @@ you decide yourself whether and how you use them.
 `setup()`, `teardown()` and `gui_command()` are awaited. A plain `def`
 there fails.
 
-One trap: a **synchronous** hook runs in a worker thread, and there is no
+This one is easy to trip over: a **synchronous** hook runs in a worker thread, and there is no
 event loop there, so `asyncio.create_task` fails with "no running event
 loop". Two ways out:
 
@@ -253,8 +255,7 @@ def get_status(self):
 self.services.runtime.publish_plugin_status(self.manifest.id)
 ```
 
-If there is no connection to speak of, just leave `get_status` out. The
-interface then shows nothing there.
+If your plugin doesn't need a connection, just leave `get_status` out.
 
 ### The context (`ctx`)
 
@@ -282,18 +283,15 @@ Press, double press and hold of one key are separate assignments, and each
 gets its own `ctx.scratch`. What the press branch stores there, the hold
 branch does not see.
 
-**Important with several decks:** `ctx.services.runtime` points at *the deck
-the press happened on*. Navigating through `self.services.runtime` lands on
-the primary deck instead. With a single device that is the same thing, with
-two it is wrong. Rule of thumb: anything to do with an assignment goes
-through `ctx.services.runtime`; everything else (reporting errors, saving
-the config) may go through `self.services.runtime`.
+**Think of people with several decks:** `ctx.services.runtime` is the deck the press
+happened on. `self.services.runtime` is always the primary deck. So use
+`ctx.services.runtime` for everything to do with an assignment. With only one device you
+won't notice a mix-up.
 
 ## State from outside
 
-If something changes without the user doing anything, the display should not
-wait for the next tick. That is what `request_redraw` is for, and it is
-thread-safe, so it may be called from a watcher thread:
+If something changes without anyone pressing a key, call `request_redraw`. The new state is
+then visible right away. You can do that from any thread:
 
 ```python
 async def setup(self):
@@ -340,9 +338,7 @@ reloads the list as soon as the field above changes.
 
 ## Drawing yourself
 
-You only need this when the standard layout does not suffice, for a level bar
-for
-instance:
+You only need this when the standard layout is not enough, for a level bar for instance:
 
 ```python
 def render(self, action_id, settings, ctx):
@@ -446,13 +442,13 @@ interface. A red error tile on the device comes only from a failing
 The same tile appears when `render` returns something other than an image.
 If an input hook, `on_tick` or `on_plugin_config_changed` fails, the error
 is recorded and the tile is redrawn as usual. A broken plugin therefore
-never takes the whole application down.
+doesn't take the whole application down.
 
 ## Translating texts
 
-Everything a person gets to see belongs in language files in the plugin
-folder: error messages, status lines, hints, texts on keys and on the touch
-strip. The manifest is already bilingual, this covers everything else.
+DECK//SWITCH is available in German and English. So put every text someone gets to see into
+language files in the plugin folder, for example error messages and texts on keys. Names and
+descriptions in the manifest are translated right there.
 
 ```
 my-counter/
@@ -485,10 +481,9 @@ Log lines stay untranslated, they only appear in the journal.
 ## Rotation directions
 
 A dial can carry a separate action per rotation direction. If one is
-assigned, it receives the turn **like a short key press**, that is
-`on_key_down` and `on_key_up`, not `on_dial_rotate`. An action answering
-only `on_dial_rotate` is therefore unsuitable as a direction assignment;
-anyone wanting to offer both answers both hooks.
+assigned, it receives the turn **like a short key press**, through `on_key_down` and
+`on_key_up`. If your action should work there too, write these two hooks in addition to
+`on_dial_rotate`.
 
 As long as no direction is assigned, nothing changes: `on_dial_rotate` keeps
 receiving every delta.
@@ -502,8 +497,7 @@ nothing for that. Two things are worth knowing all the same:
 * Every step gets **its own `ctx.scratch`**. An action keeping its state
   there (a toggle, say) therefore counts separately per step.
 * A chain runs as a task of its own and can be **cancelled at any time**.
-  Anyone starting something in a hook that needs cleaning up should not
-  defer that to a later hook call.
+  If you start something in a hook that needs cleaning up, do it in the same call.
 
 ## No icon
 
@@ -568,9 +562,8 @@ the screensaver started. `render` is called synchronously, so it is a plain
 * If a screensaver returns `None`, the previous image stays.
 * `self.deck_layout` says where the tiles sit on the canvas:
   `deck_layout.keys` is a list of `(x, y, w, h)` per key in reading order,
-  `deck_layout.strip` the rectangle of the touch strip. Anyone showing
-  something per key needs this, otherwise the content lands in the gaps
-  between the keys.
+  `deck_layout.strip` the rectangle of the touch strip. With this you keep things out of
+  the gaps between the keys.
 * A wallpaper plugin gets only the strip as its canvas, `deck_layout` stays
   `None` there. The app draws it with `elapsed_s` 0 and does not repeat it
   by `interval_s`. A wallpaper has to return an image.
@@ -614,14 +607,17 @@ A plugin that uses `self.t()` needs at least `"1.4.0"`.
 
 ## Trying it out
 
+Put your plugin folder into `~/.local/share/deckswitch/plugins/`, the name doesn't matter.
+Then click *Plugins → Check for new plugins* in the app, and your plugin is there.
+
+The button only loads plugins that are new or carry a different `version` in their
+manifest. If you only changed the code, restart DECK//SWITCH:
+
 ```sh
-./scripts/start-backend.sh --verbose
+systemctl --user restart deckswitch
 ```
 
-In the interface then *Plugins → Check for new plugins*. That button loads
-only plugins that are new, have disappeared or carry a different `version`
-in their manifest. A code change without a new version number is not picked
-up, so restart the backend after code changes.
+To see what your plugin writes to the log, use `journalctl --user -u deckswitch -f`.
 
 ## Dependencies
 
@@ -658,11 +654,15 @@ Name only packages you trust, with a lower version bound.
 
 ## Submitting
 
-Once the plugin is done you can put it into the store through *Plugins →
-Submit a plugin*. You need to be signed in to the store for that. Drop an
-archive into the field; ZIP, TAR, tar.gz and tgz all work.
+Is your plugin finished? Then share it with everyone! Sign in to the store in the app and
+open *Plugins → Submit a plugin*. Drop your archive into the field, ZIP, TAR, tar.gz and tgz
+all work.
 
-The store looks at the Python source and notes what stands out: addresses,
-network libraries, program calls, code generated at runtime. Everyone who
-wants to install your plugin gets to see those findings. If your plugin
-reaches out to the network, say what for in the description.
+Before your plugin appears, we have a look at it. To help with that, the store searches the
+Python code for addresses, network libraries, program calls and code generated at runtime. If
+your plugin goes online, say what for in the description. That makes the review easier.
+
+In the same window you find your submissions, their state and messages from the moderators. If
+you uploaded too early, you can *delete* a version as long as it has not been approved. The
+version number is free again after that. You can *withdraw* an approved version. Nobody new will
+find it then, and people who already have it keep it.
