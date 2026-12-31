@@ -302,6 +302,7 @@
   "update.check_failed": "Could not check for updates: {exc}",
   "update.checksum_wrong": "The downloaded file does not match the checksum of the release and was discarded",
   "update.download_failed": "Could not download the package: {exc}",
+  "update.error_apt": "apt did not install the package. Either the password prompt was cancelled or a dependency is missing.",
   "update.error_backup": "The old version could not be backed up. Nothing was changed.",
   "update.error_install": "The installation failed. The previous version is still installed.",
   "update.error_interrupted": "The update was interrupted.",

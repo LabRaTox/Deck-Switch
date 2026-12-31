@@ -1,0 +1,17 @@
+Package: deckswitch
+Version: __VERSION__
+Architecture: amd64
+Maintainer: LabRaTox <278214024+LabRaTox@users.noreply.github.com>
+Installed-Size: __SIZE__
+Section: utils
+Priority: optional
+Homepage: https://github.com/LabRaTox/Deck-Switch
+Depends: libc6 (>= 2.35), libwebkit2gtk-4.1-0, libayatana-appindicator3-1, libhidapi-libusb0, libusb-1.0-0, libcairo2, libxkbcommon0, ca-certificates, curl, udev, xdg-utils
+Recommends: pkexec | policykit-1, wireplumber, pipewire-bin, pulseaudio-utils, libnotify-bin, fonts-noto-core, qml-qt6, qt6-qpa-plugins, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qml6-module-org-kde-layershell
+Suggests: ddcutil
+Description: Control software for the Elgato Stream Deck
+ Keys, dials, pages, multi-actions and a virtual deck on screen, with its own
+ plugin system and a store inside the app. No official Elgato software needed.
+ .
+ Brings its own Python, because the packages it needs are not in every
+ supported release of Debian and Ubuntu.

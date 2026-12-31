@@ -1,0 +1,3 @@
+#!/bin/sh
+# -s: packages the user installed with pip must not replace the ones in here.
+exec /usr/lib/deckswitch/python/bin/python3 -s -m deckswitch "$@"

@@ -477,7 +477,7 @@ export interface BackendState {
 /** Neue Fassung der Anwendung und der Stand ihrer Installation. */
 export interface UpdateStatus {
   current: string;
-  kind: "folder" | "arch" | "checkout" | "other";
+  kind: "folder" | "arch" | "deb" | "checkout" | "other";
   installable: boolean;
   available: {
     version: string;

@@ -302,6 +302,7 @@
   "update.check_failed": "Die Suche nach Updates ging nicht: {exc}",
   "update.checksum_wrong": "Die geladene Datei stimmt nicht mit der Prüfsumme des Releases überein und wurde verworfen",
   "update.download_failed": "Das Paket ließ sich nicht laden: {exc}",
+  "update.error_apt": "apt hat das Paket nicht installiert. Entweder wurde die Passwortabfrage abgebrochen, oder es fehlt eine Abhängigkeit.",
   "update.error_backup": "Die alte Version ließ sich nicht sichern. Es wurde nichts geändert.",
   "update.error_install": "Die Installation ist gescheitert. Die bisherige Version ist weiter installiert.",
   "update.error_interrupted": "Das Update wurde unterbrochen.",

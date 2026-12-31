@@ -2,7 +2,8 @@
 #
 # Builds what a release carries for machines without Node, Rust or a compiler:
 # the window, the built interface and the two Python packages that have no
-# finished wheels on PyPI.
+# finished wheels on PyPI. Out of the same files it builds the package for
+# Debian and Ubuntu, see build-deb.sh.
 #
 #   scripts/build-release-files.sh <output folder>
 #
@@ -37,3 +38,5 @@ rm -rf "${WORK}/build"
 tar -C "$WORK" -czf "${OUT}/${ASSET}" deckswitch dist wheels
 (cd "$OUT" && sha256sum "$ASSET" > "${ASSET}.sha256")
 echo "${OUT}/${ASSET}"
+
+"${REPO}/scripts/build-deb.sh" "$WORK" "$OUT"

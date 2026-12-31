@@ -8,12 +8,12 @@
 # because the update replaces that folder. Everything comes in through the
 # environment:
 #
-#   UPDATE_KIND      folder (installed by get.sh) or arch (pacman package)
+#   UPDATE_KIND      folder (installed by get.sh), arch or deb (package)
 #   UPDATE_FROM      version that is running
 #   UPDATE_TO        version to install
 #   UPDATE_DIR       working folder, holds state.json and the copies
 #   UPDATE_TARGET    program folder, folder only
-#   UPDATE_PACKAGE   package file, arch only
+#   UPDATE_PACKAGE   package file, arch and deb only
 #   UPDATE_URL       address of the running backend
 #   UPDATE_SERVICE   1 if the backend runs as the systemd user service
 #   UPDATE_ENABLED   1 if that service starts at login
@@ -102,9 +102,12 @@ update_folder() {
     fi
 }
 
-update_arch() {
-    if ! pkexec pacman -U --noconfirm "$UPDATE_PACKAGE"; then
-        state failed pacman
+# $1 is the error to report, the rest installs the package.
+update_package() {
+    local error="$1"
+    shift
+    if ! pkexec "$@" "$UPDATE_PACKAGE"; then
+        state failed "$error"
         return
     fi
     rm -f "$UPDATE_PACKAGE"
@@ -127,7 +130,10 @@ main() {
     cd "$UPDATE_DIR" || exit 1
     case "$UPDATE_KIND" in
         folder) update_folder ;;
-        arch) update_arch ;;
+        arch) update_package pacman pacman -U --noconfirm ;;
+        # Wartet, falls gerade die automatischen Updates laufen.
+        deb) update_package apt env DEBIAN_FRONTEND=noninteractive \
+                 apt-get install -y -o DPkg::Lock::Timeout=120 ;;
         *) state failed install ;;
     esac
     cat "${UPDATE_DIR}/state.json"

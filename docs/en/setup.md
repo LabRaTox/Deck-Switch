@@ -41,7 +41,39 @@ instead, and it keeps out of the task list and of your keyboard focus just the
 same.
 
 On Arch and CachyOS the package below is the better way, because pacman then
-manages it.
+manages it. There is a package for Debian and Ubuntu as well.
+
+## Debian and Ubuntu
+
+From the first release after 1.5.0 on, the
+[GitHub release](https://github.com/LabRaTox/Deck-Switch/releases/latest) also
+has a `.deb` file, one for Debian 12 and 13 and Ubuntu 22.04, 24.04 and 25.04 on
+x86-64. Download it and install it from the folder it is in:
+
+```sh
+sudo apt install ./deckswitch_*_amd64.deb
+```
+
+Then start DECK//SWITCH from the application menu, the backend comes up with it.
+To have it run at every login, even without the window:
+
+```sh
+systemctl --user enable --now deckswitch.service
+```
+
+The package brings its own Python and downloads nothing during installation
+except system packages from Debian or Ubuntu. You do not need the `input` group.
+Whoever is logged in at the computer may use the virtual keyboard.
+
+If you used the one-line install before, remove that version first, otherwise it
+keeps running. Your settings stay:
+
+```sh
+~/.local/share/deckswitch/app/scripts/delete.sh
+```
+
+`sudo apt remove deckswitch` removes the package. Settings, images and plugins
+stay in your home folder.
 
 ## Arch and CachyOS
 
@@ -96,6 +128,7 @@ settings stay.
 | --- | --- |
 | with one command | runs the same installer again. If the new version does not start, the old one comes back |
 | Arch package | checks the package of the release against its SHA-256 and installs it with pacman, the system asks for your password |
+| Debian package | the same with apt |
 | git checkout | only tells you, updating is up to git |
 
 *Settings → Updates* switches the search off or starts it by hand. The log of
@@ -144,7 +177,7 @@ Then unplug the Stream Deck once and plug it back in.
 
 The same rule also sets up access to `/dev/uinput`. That is the virtual
 keyboard behind **hotkey** and **type text**. Your user needs to be in the
-`input` group for it. `install.sh` adds you; by
+`input` group for it, except with the Debian package. `install.sh` adds you; by
 hand it goes like this:
 
 ```sh

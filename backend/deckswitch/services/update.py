@@ -8,6 +8,8 @@ installiert wird, hängt davon ab, wie die App hergekommen ist:
 ``arch``
     Als Paket. Die Paketdatei des Releases geht an pacman, das Passwort
     fragt polkit ab.
+``deb``
+    Als Paket unter Debian oder Ubuntu, derselbe Weg mit apt.
 ``checkout``
     Ein Git-Checkout. Darin liegt womöglich eigene Arbeit, deshalb gibt es
     nur den Hinweis und nie eine Installation.
@@ -67,6 +69,7 @@ VERSION_PATTERN = re.compile(r"\d+\.\d+(?:\.\d+)?")
 
 #: Fehler, die ``update.sh`` meldet, und ihr Text.
 ERROR_TEXTS = {
+    "apt": "update.error_apt",
     "backup": "update.error_backup",
     "install": "update.error_install",
     "interrupted": "update.error_interrupted",
@@ -83,6 +86,10 @@ PASSED_ENV = (
     "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_BIN_HOME", "DECKSWITCH_REPOSITORY",
     "http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "no_proxy", "NO_PROXY",
 )
+
+
+#: Herkunft, bei der die App sich selbst erneuern kann.
+INSTALLABLE = ("folder", "arch", "deb")
 
 
 class UpdateError(RuntimeError):
@@ -117,6 +124,12 @@ def install_kind() -> str:
         and _output("pacman", "-Qoq", str(paths.SHARE_DIR)) == "deckswitch"
     ):
         return "arch"
+    if (
+        shutil.which("dpkg-query")
+        and shutil.which("pkexec")
+        and _output("dpkg-query", "-S", str(paths.SHARE_DIR)).startswith("deckswitch:")
+    ):
+        return "deb"
     return "other"
 
 
@@ -124,6 +137,8 @@ def _asset_pattern(kind: str, version: str) -> re.Pattern[str]:
     number = re.escape(version)
     if kind == "arch":
         return re.compile(rf"deckswitch-{number}-\d+-x86_64\.pkg\.tar\.zst")
+    if kind == "deb":
+        return re.compile(rf"deckswitch_{number}_amd64\.deb")
     return re.compile(rf"deckswitch-{number}-x86_64-linux\.tar\.gz")
 
 
@@ -260,7 +275,7 @@ class UpdateService:
 
     def _ready(self) -> bool:
         """Liegt schon bereit, was diese Installation bräuchte?"""
-        return self.kind not in ("folder", "arch") or self._asset() is not None
+        return self.kind not in INSTALLABLE or self._asset() is not None
 
     def available(self) -> dict[str, Any] | None:
         if not self._newer() or not self._ready():
@@ -271,7 +286,7 @@ class UpdateService:
         return {
             "current": __version__,
             "kind": self.kind,
-            "installable": self.kind in ("folder", "arch"),
+            "installable": self.kind in INSTALLABLE,
             "available": self.available(),
             "checked_at": self.checked_at,
             "job": self.job(),
@@ -316,7 +331,7 @@ class UpdateService:
     def install(self, version: str) -> None:
         """Startet die Installation der angebotenen Fassung und kehrt zurück.
 
-        Blockiert, solange das Arch-Paket lädt.
+        Blockiert, solange die Paketdatei lädt.
         """
         if not self._installing.acquire(blocking=False):
             raise UpdateError(texte.t("update.already_running"))
@@ -327,7 +342,7 @@ class UpdateService:
             offered = self.available()
             if offered is None or offered["version"] != version:
                 raise UpdateError(texte.t("update.not_offered"))
-            if self.kind not in ("folder", "arch"):
+            if self.kind not in INSTALLABLE:
                 raise UpdateError(texte.t("update.not_installable"))
             self._launch(version)
         finally:

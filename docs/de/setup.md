@@ -41,7 +41,39 @@ XWayland, ebenfalls ohne Eintrag in der Fensterleiste und ohne den
 Tastaturfokus zu nehmen.
 
 Auf Arch und CachyOS ist das Paket weiter unten der bessere Weg, weil pacman es
-dann verwaltet.
+dann verwaltet. Für Debian und Ubuntu gibt es ebenfalls ein Paket.
+
+## Debian und Ubuntu
+
+Ab dem ersten Release nach 1.5.0 liegt am
+[GitHub-Release](https://github.com/LabRaTox/Deck-Switch/releases/latest) auch
+eine `.deb`-Datei, eine für Debian 12 und 13 und Ubuntu 22.04, 24.04 und 25.04
+auf x86-64. Laden und im Ordner der Datei installieren:
+
+```sh
+sudo apt install ./deckswitch_*_amd64.deb
+```
+
+Danach DECK//SWITCH aus dem Anwendungsmenü starten, das Backend kommt dabei mit
+hoch. Damit es bei jeder Anmeldung läuft, auch ohne Fenster:
+
+```sh
+systemctl --user enable --now deckswitch.service
+```
+
+Das Paket bringt seine eigene Python mit und lädt bei der Installation nichts
+nach außer den Systempaketen von Debian oder Ubuntu. In die Gruppe `input` musst
+du nicht. Wer am Rechner angemeldet ist, darf die virtuelle Tastatur benutzen.
+
+Wer vorher den Einzeiler benutzt hat, entfernt diese Fassung zuerst, sonst läuft
+sie weiter. Die Einstellungen bleiben:
+
+```sh
+~/.local/share/deckswitch/app/scripts/delete.sh
+```
+
+Entfernt wird das Paket mit `sudo apt remove deckswitch`. Einstellungen, Bilder
+und Plugins bleiben dabei in deinem Home-Ordner.
 
 ## Arch und CachyOS
 
@@ -97,6 +129,7 @@ Einstellungen bleiben.
 | --- | --- |
 | mit einem Befehl | derselbe Installer läuft noch einmal. Startet die neue Version nicht, kommt die alte zurück |
 | Arch-Paket | das Paket des Releases wird gegen seine SHA-256-Prüfsumme geprüft und mit pacman installiert, das System fragt nach dem Passwort |
+| Debian-Paket | dasselbe mit apt |
 | Git-Checkout | nur ein Hinweis, aktualisiert wird mit git |
 
 Unter *Einstellungen → Updates* lässt sich die Suche abschalten oder von Hand
@@ -147,7 +180,7 @@ Danach den Stream Deck einmal ab- und wieder anstecken.
 
 Dieselbe Regel richtet auch den Zugriff auf `/dev/uinput` ein. Darüber läuft
 die virtuelle Tastatur für **Tastenkombination** und **Text tippen**. Dafür
-muss dein Benutzer in der Gruppe `input` sein. `install.sh` trägt dich
+muss dein Benutzer in der Gruppe `input` sein, nur beim Debian-Paket nicht. `install.sh` trägt dich
 ein, von Hand geht es so:
 
 ```sh

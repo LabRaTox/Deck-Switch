@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+[ "$1" = remove ] || exit 0
+
+if command -v loginctl >/dev/null 2>&1; then
+    for user in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
+        timeout 20 systemctl --user -M "${user}@" disable --now deckswitch.service 2>/dev/null || true
+    done
+fi
+
+exit 0

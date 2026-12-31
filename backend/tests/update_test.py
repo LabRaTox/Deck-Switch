@@ -73,6 +73,7 @@ def release(version, *names, digest="sha256:" + hashlib.sha256(PACKAGE).hexdiges
 
 FOLDER_ASSET = f"deckswitch-{NEW}-x86_64-linux.tar.gz"
 ARCH_ASSET = f"deckswitch-{NEW}-1-x86_64.pkg.tar.zst"
+DEB_ASSET = f"deckswitch_{NEW}_amd64.deb"
 
 
 def test_offer(base):
@@ -108,6 +109,10 @@ def test_offer(base):
         search(release(NEW, ARCH_ASSET, digest="", base=base)),
         service.install(NEW))) == "update.no_checksum")
     check("neither leaves a package behind", not list((WORK / "offer").glob("*.zst*")))
+    kind[0] = "deb"
+    check("Debian takes the .deb and nothing else",
+          search(release(NEW, DEB_ASSET))["available"] is not None
+          and search(release(NEW, FOLDER_ASSET, ARCH_ASSET))["available"] is None)
     kind[0] = "checkout"
     status = search(release(NEW, FOLDER_ASSET))
     check("a checkout is told, but not offered an installation",
@@ -240,6 +245,15 @@ def test_script():
     state, _, _, calls = install("arch_cancelled", kind="arch", pkexec="exit 126")
     check("a cancelled password prompt changes nothing",
           state["error"] == "pacman" and "systemctl" not in calls)
+
+    print("\n== Installing the Debian package ==")
+    state, _, work, calls = install("deb", kind="deb")
+    check("done", state["phase"] == "done", str(state))
+    check("through apt", "apt-get install -y" in calls and str(work / "package.zst") in calls, calls.strip())
+    check("the service was restarted", "restart deckswitch.service" in calls)
+    state, _, _, calls = install("deb_cancelled", kind="deb", pkexec="exit 126")
+    check("a cancelled password prompt changes nothing",
+          state["error"] == "apt" and "systemctl" not in calls)
 
 
 async def test_event():

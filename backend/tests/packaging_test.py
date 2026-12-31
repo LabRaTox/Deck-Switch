@@ -149,7 +149,7 @@ def main() -> None:
     print("\nInstaller")
     wurzel = Path(__file__).resolve().parents[2]
     skripte = wurzel / "scripts"
-    for name in ("get.sh", "install.sh", "fetch-release.sh", "build-release-files.sh"):
+    for name in ("get.sh", "install.sh", "fetch-release.sh", "build-release-files.sh", "build-deb.sh"):
         ergebnis = subprocess.run(["bash", "-n", str(skripte / name)], capture_output=True, text=True)
         check(f"{name} ist gültiges bash", ergebnis.returncode == 0, ergebnis.stderr.strip())
         check(f"{name} ist ausführbar", os.access(skripte / name, os.X_OK))
@@ -159,7 +159,19 @@ def main() -> None:
 
     # Die Wheels des Releases passen nur zu der Python, für die sie gebaut sind.
     check("Wheels und venv nehmen dieselbe Python",
-          python_fassung("install.sh") == python_fassung("build-release-files.sh"))
+          python_fassung("install.sh") == python_fassung("build-release-files.sh") == python_fassung("build-deb.sh"))
+
+    print("\nDebian package")
+    deb = wurzel / "packaging" / "deb"
+    for name in ("deckswitch", "postinst", "prerm"):
+        result = subprocess.run(["sh", "-n", str(deb / name)], capture_output=True, text=True)
+        check(f"{name} is valid sh", result.returncode == 0, result.stderr.strip())
+        check(f"{name} is executable", os.access(deb / name, os.X_OK))
+    build = (skripte / "build-deb.sh").read_text(encoding="utf-8")
+    for source in re.findall(r'\$\{REPO\}"?/((?:packaging|backend|docs|gui/src-tauri)[\w./-]*\w)', build):
+        check(f"{source} exists", (wurzel / source).exists())
+    for folder in ("plugins", "gui", "overlay"):
+        check(f"/usr/share/deckswitch/{folder} is filled", f'"${{SHARE}}/{folder}"' in build)
 
     verzeichnisse = re.search(r"^CODE_DIRS=\((.+)\)$", (skripte / "get.sh").read_text(encoding="utf-8"), re.M)[1]
     check("get.sh ersetzt nur, was es gibt",

@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+
+[ "$1" = configure ] || exit 0
+
+# In a container there is no udev, that is no reason to fail.
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --subsystem-match=usb --subsystem-match=hidraw --subsystem-match=misc 2>/dev/null || true
+
+# After an upgrade the running backend is still the old one.
+if [ -n "$2" ] && command -v loginctl >/dev/null 2>&1; then
+    for user in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
+        timeout 10 systemctl --user -M "${user}@" daemon-reload 2>/dev/null || true
+        timeout 20 systemctl --user -M "${user}@" try-restart deckswitch.service 2>/dev/null || true
+    done
+fi
+
+# The unit and the menu entry of the script installation live in the home
+# folder and win over ours, the old copy would keep running.
+getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {print $1 ":" $6}' | while IFS=: read -r user home; do
+    if [ -f "${home}/.config/systemd/user/deckswitch.service" ]; then
+        echo "deckswitch: ${user} still has the version from the install script, and that one is used."
+        echo "  Remove it as ${user}, the settings stay:"
+        echo "  ~/.local/share/deckswitch/app/scripts/delete.sh"
+    fi
+done
+
+exit 0
