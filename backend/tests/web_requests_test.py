@@ -301,6 +301,11 @@ def pruefe_werte():
     check("Regex vor Pfad", wert.lies_wert(daten, "data.n", r'"name": "(\w+)"') == "eins")
     check("Regex ohne Treffer", wert.lies_wert("abc", "", r"\d") is None)
     check("kaputte Regex wird gemeldet", fehler_von(wert.lies_wert, "abc", "", "(") is not None)
+    check("Umlaute überstehen die Suche", wert.lies_wert("Größe: 5 °C", "", r"Größe: (.+)") == "5 °C")
+    start = time.monotonic()
+    exc = fehler_von(wert.lies_wert, "a" * 40 + "!", "", r"(a+)+$")
+    check("ein ausufernder Ausdruck wird abgebrochen",
+          exc is not None and time.monotonic() - start < wert.REGEX_S + 2, exc.lang if exc else "")
     check("lange Werte werden gekürzt", len(wert.lies_wert("x" * 5000)) == wert.MAX_ZEICHEN)
 
 
@@ -427,6 +432,15 @@ async def pruefe_plugin():
         await plugin.on_key_down("send", sr, cr)
         await warte(plugin)
         check("Regex auf Text", cr.scratch["web"].wert == "21.5")
+        sx = {"url": f"{BASIS}/text", "show_value": True, "regex": r"(?:(?:.|\w)+)+\Z\d"}
+        cx = ctx_for("send", sx)
+        await plugin.on_key_down("send", sx, cx)
+        stillstand = 0.0
+        while plugin._aufgaben:
+            vorher = time.monotonic()
+            await asyncio.sleep(0.02)
+            stillstand = max(stillstand, time.monotonic() - vorher)
+        check("dabei läuft alles andere weiter", stillstand < 0.5, f"{stillstand:.2f} s")
         sf = {"url": f"{BASIS}/json", "show_value": True, "json_path": "data.gibtsnicht"}
         cf = ctx_for("send", sf)
         await plugin.on_key_down("send", sf, cf)

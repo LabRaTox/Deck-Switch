@@ -105,13 +105,13 @@ def platzhalter(text):
 def pruefe_texte():
     print("== Manifest und Texte ==")
     check("Manifest ist gültig", manifest.id == "counter")
-    for feld, soll in (("version", "1.0.0"), ("min_app_version", "1.4.0"), ("type", "action"),
+    for feld, soll in (("version", "1.0.1"), ("min_app_version", "1.4.0"), ("type", "action"),
                        ("author", "LabRaTox"), ("license", "MIT"), ("category", "streaming"),
                        ("icon", "icon.png")):
         check(f"{feld} = {soll}", manifest_dict.get(feld) == soll, str(manifest_dict.get(feld)))
     for feld in ("name", "description", "summary"):
         check(f"{feld} zweisprachig", set(manifest_dict[feld]) == {"de", "en"})
-    check("eine erste Fassung hat keinen Changelog", "changelog" not in manifest_dict)
+    check("der Changelog ist zweisprachig", set(manifest_dict.get("changelog", {})) == {"de", "en"})
     check("das Icon gibt es", (PLUGIN_DIR / "icon.png").is_file())
     for bild in manifest_dict.get("screenshots", []):
         check(f"Bild {bild} gibt es", (PLUGIN_DIR / bild).is_file())
@@ -416,6 +416,32 @@ async def pruefe_textdatei():
     await plugin.teardown()
 
 
+async def pruefe_neue_datei():
+    print("\n== Eine neue Textdatei entsteht von selbst ==")
+    vorher, zaehlermod.DATEI_SUCHE_S = zaehlermod.DATEI_SUCHE_S, 0.05
+    plugin, services, ordner = neue_umgebung("neue_datei")
+    await plugin.setup()
+    try:
+        seite = services.config.active_profile().root_page()
+        ziel = ordner / "neu.txt"
+        slot = Slot(plugin_id="counter", action_id="set", settings={"counter": "Neu", "value": 0})
+        seite.keys[0] = slot
+        await asyncio.sleep(0.12)
+        slot.settings["file_path"] = str(ordner / "ne")
+        await asyncio.sleep(0.06)
+        slot.settings["file_path"] = str(ziel)
+        await asyncio.sleep(0.3)
+        check("ohne Druck steht der Stand darin",
+              ziel.exists() and ziel.read_text(encoding="utf-8") == "0")
+        ziel.unlink(missing_ok=True)
+        c = ctx_for(services, "set", slot.settings)
+        druck(plugin, c)
+        check("fehlt sie, schreibt auch „auf 0“ bei Stand 0", ziel.exists())
+    finally:
+        zaehlermod.DATEI_SUCHE_S = vorher
+        await plugin.teardown()
+
+
 async def pruefe_anzeige():
     print("\n== Anzeige folgt fremden Änderungen ==")
     plugin, services, _ = neue_umgebung("anzeige")
@@ -455,6 +481,7 @@ async def laufzeit():
     await pruefe_dauerhaft()
     await pruefe_threads()
     await pruefe_textdatei()
+    await pruefe_neue_datei()
     await pruefe_anzeige()
 
 

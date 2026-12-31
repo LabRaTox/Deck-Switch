@@ -268,6 +268,32 @@ def test_client():
     check("a wrong password is sent once, even in parallel", results == ["login"] * 8 and fake.logins == 1,
           f"{fake.logins} tries")
 
+    print("\n== A login that worked before ==")
+    fake.nonce, fake.count = "third", 0
+    good = fake.client()
+    topics.read_wifi(good)
+    password, fake.PASSWORD = fake.PASSWORD, "changed"
+    check("a sudden rejection is reported", error_of(topics.read_wifi, good) == "login" and good.rejected)
+    fake.logins = 0
+    check("then it rests", error_of(topics.read_wifi, good) == "login" and fake.logins == 0)
+    fake.PASSWORD = password
+    good._retry_at = 0.0
+    check("and recovers after the pause", len(topics.read_wifi(good)) == 3 and not good.rejected)
+    fake.PASSWORD = "changed"
+    error_of(topics.read_wifi, good)
+    good._retry_at = 0.0
+    error_of(topics.read_wifi, good)
+    fake.logins = 0
+    check("a second rejection is final", good._retry_at is None
+          and error_of(topics.read_wifi, good) == "login" and fake.logins == 0)
+    fake.PASSWORD = password
+    fake.nonce, fake.count = "fourth", 0
+    digest = client.Digest("a", "b")
+    digest.challenge('Digest realm="r", nonce="n", qop="auth"')
+    digest.header("POST", "/")
+    digest.challenge('Digest realm="r", nonce="n", qop="auth"')
+    check("the counter goes on for the same nonce", "nc=00000002" in digest.header("POST", "/"))
+
     for code, kind in (("606", "rights"), ("866", "second_factor"), ("713", "not_found"), ("820", "failed")):
         fake.faults["Reboot"] = code
         check(f"error {code} means {kind}", error_of(b.call, "config", "Reboot") == kind)
@@ -535,6 +561,16 @@ def test_plugin():
     async def life():
         p.plugin_config.update(host="127.0.0.1", user="deck", password="x")
         await p.setup()
+        p.poller.get = lambda topic: ([topics.Call("9", True, "", "", "")], "")
+        p._mark_calls_seen(context(p, "calls", {}))
+        seen = p.plugin_config["calls_seen"]
+        # The form still holds the settings from before the calls were ticked off.
+        p.services.config.plugin_settings["fritzbox"] = {"host": "127.0.0.1", "user": "deck",
+                                                         "password": "x"}
+        p.on_plugin_config_changed(p.plugin_config)
+        await asyncio.sleep(0.05)
+        check("saving the settings keeps ticked off calls", seen
+              and p.plugin_config.get("calls_seen") == seen)
         first = p._task
         await p._restart()
         check("a changed configuration starts afresh", first.done() and p.box.has_login and not p._task.done())

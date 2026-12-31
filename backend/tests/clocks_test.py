@@ -29,7 +29,7 @@ _pluginlader.ueberspringe_ohne(PLUGIN_DIR)
 from PIL import Image  # noqa: E402
 
 from deckswitch import texte  # noqa: E402
-from deckswitch.config import Appearance, Slot, default_config  # noqa: E402
+from deckswitch.config import Appearance, Page, Profile, Slot, default_config  # noqa: E402
 from deckswitch.plugins.base import Manifest, Services, SlotContext  # noqa: E402
 from deckswitch.services.icons import IconService  # noqa: E402
 from deckswitch.services.render import RenderService  # noqa: E402
@@ -261,11 +261,13 @@ async def laufzeit() -> int:
           str(ctx.scratch.get("countdown_minuten")))
     await plugin.on_dial_push("my_clock", einstellungen, ctx)
     check("Drücken startet ihn und schließt den Editor",
-          "countdown" in ctx.scratch and ctx.scratch.get("editor") is None)
+          ctx.key in plugin._staende and ctx.scratch.get("editor") is None)
+    ctx.scratch.clear()
+    check("er überlebt eine Änderung an der Konfiguration", ctx.key in plugin._staende)
     bild = plugin.render("my_clock", einstellungen, ctx)
     check("der laufende Countdown zeichnet sich", bild.size == (200, 100))
     await plugin.on_dial_push("my_clock", einstellungen, ctx)
-    check("noch einmal Drücken hält ihn an", "countdown" not in ctx.scratch
+    check("noch einmal Drücken hält ihn an", ctx.key not in plugin._staende
           and not plugin._countdowns)
 
     print("\n== Ein Countdown läuft ab ==")
@@ -274,11 +276,48 @@ async def laufzeit() -> int:
     await asyncio.sleep(0.05)
     check("am Ende klingelt es", klang.gespielt and klang.gespielt[-1].endswith("gong.wav"),
           str(klang.gespielt))
-    check("die Anzeige steht auf fertig", bool(ctx.scratch["countdown"]["fertig"]))
+    check("die Anzeige steht auf fertig", bool(plugin._staende[ctx.key]["fertig"]))
     bild = plugin.render("my_clock", einstellungen, ctx)
     check("„fertig“ zeichnet sich", bild.size == (200, 100))
     await asyncio.sleep(0.3)
-    check("nach einer Weile räumt er sich ab", "countdown" not in ctx.scratch)
+    check("nach einer Weile räumt er sich ab", ctx.key not in plugin._staende)
+
+    print("\n== Ein neuer Countdown löst den alten ab ==")
+    plugin._countdown_start(ctx, 5)
+    erste = plugin._countdowns[ctx.key]
+    await asyncio.sleep(0)
+    plugin._countdown_start(ctx, 10)
+    await asyncio.gather(erste, return_exceptions=True)
+    check("der alte nimmt den neuen nicht mit",
+          ctx.key in plugin._countdowns and plugin._staende[ctx.key]["dauer"] == 600)
+    plugin._countdown_aus(ctx)
+
+    print("\n== Der Countdown zählt den Standby mit ==")
+    echt, versatz = uhrmod.uhr, [0.0]
+    uhrmod.uhr = lambda: echt() + versatz[0]
+    vorher_schlaf, uhrmod.SCHLAF_S = uhrmod.SCHLAF_S, 0.02
+    gespielt = len(klang.gespielt)
+    plugin._countdown_start(ctx, 30)
+    await asyncio.sleep(0.05)
+    versatz[0] = 1800.0
+    await asyncio.sleep(0.1)
+    check("nach dem Aufwachen klingelt er sofort", len(klang.gespielt) == gespielt + 1)
+    uhrmod.uhr, uhrmod.SCHLAF_S = echt, vorher_schlaf
+    plugin._countdown_aus(ctx)
+
+    print("\n== Zwei Uhren im selben Dial-Stapel ==")
+    grund, zweite = (Slot(plugin_id="clocks", action_id="my_clock", settings=einstellungen)
+                     for _ in range(2))
+    grund.stack = [zweite]
+    config.profiles["pr"] = Profile(id="pr", root_page_id="p",
+                                    pages={"p": Page(id="p", dials={2: grund})})
+    a = ctx_for("my_clock", einstellungen, input_type="dial", index=2)
+    b = ctx_for("my_clock", einstellungen, input_type="dial", index=2)
+    a.slot, b.slot = grund, zweite
+    plugin._countdown_start(a, 5)
+    check("der Countdown gehört nur zu der einen", not plugin._countdown_aus(b)
+          and plugin._countdown_aus(a))
+    del config.profiles["pr"]
 
     print("\n== Neu gezeichnet wird, wenn sich etwas ändert ==")
     ctx = ctx_for("my_clock", vorgaben("my_clock"))

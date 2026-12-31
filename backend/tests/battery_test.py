@@ -30,7 +30,7 @@ _pluginlader.ueberspringe_ohne(PLUGIN_DIR)
 from dbus_fast import Message, MessageType, Variant  # noqa: E402
 
 from deckswitch import texte as kern_texte  # noqa: E402
-from deckswitch.config import Appearance, Slot, default_config  # noqa: E402
+from deckswitch.config import Appearance, Page, Profile, Slot, default_config  # noqa: E402
 from deckswitch.plugins.base import Manifest, Services, SlotContext  # noqa: E402
 from deckswitch.services.icons import IconService  # noqa: E402
 from deckswitch.services.render import RenderService  # noqa: E402
@@ -200,6 +200,9 @@ def ctx_for(services, action, settings, *, index=0, input_type="key", label=""):
     aussehen = Appearance()
     aussehen.label_text = label
     slot = Slot(plugin_id="battery", action_id=action, settings=settings, appearance=aussehen)
+    profil = services.config.profiles.setdefault(
+        "pr", Profile(id="pr", root_page_id="p", pages={"p": Page(id="p")}))
+    profil.pages["p"].slots(input_type)[index] = slot
     return SlotContext(
         action_id=action, settings=settings, appearance=aussehen, input_type=input_type,
         index=index, page_id="p", profile_id="pr",
@@ -662,6 +665,40 @@ async def pruefe_openlinkhub():
 
 
 async def pruefe_nach_abbau():
+    print("\n== Gelöschte Kacheln und geänderte Schwellen ==")
+    bus = FakeBus({BASIS + "mouse_m": props(5, 20.0, modell="Modell A", serie="SN-M")})
+    plugin, services = baue_plugin(bus)
+    c = ctx_for(services, "level", {"device": "up:sn:sn-m", "notify": True, "critical": 10})
+    await plugin.on_tick("level", c.settings, c)
+    await plugin._frage_faellige()
+    warnungen = lambda: [m for art, m in services.runtime.meldungen if art == "warning"]  # noqa: E731
+    check("über der Schwelle keine Warnung", not warnungen(), str(warnungen()))
+    keys = services.config.profiles["pr"].pages["p"].keys
+    keys[0].settings = dict(c.settings, critical=25, warn=30)
+    plugin._pruefe_kritisch()
+    check("eine geänderte Schwelle gilt sofort", len(warnungen()) == 1, str(warnungen()))
+    plugin._kritisch_gemeldet.clear()
+    del keys[0]
+    plugin._pruefe_kritisch()
+    check("eine gelöschte Kachel warnt nicht", len(warnungen()) == 1, str(warnungen()))
+    await plugin.teardown()
+
+    print("\n== Neue Adresse für OpenLinkHub ==")
+    gerufen = []
+
+    def merke(url, timeout):
+        gerufen.append(url)
+        raise olh_mod.NichtErreichbar("nein")
+
+    plugin, services = baue_plugin(FakeBus({}), olh=merke)
+    await plugin._frage_faellige()
+    services.config.plugin_settings["battery"] = {"openlinkhub_url": "http://127.0.0.1:1"}
+    services.runtime._loop = asyncio.get_running_loop()
+    plugin.on_plugin_config_changed(services.config.plugin_settings["battery"])
+    await asyncio.sleep(0.2)
+    check("sie wird sofort gefragt", gerufen[-1].startswith("http://127.0.0.1:1/"), str(gerufen))
+    await plugin.teardown()
+
     print("\n== Nach dem Abbau ==")
     modul.TAKT_S = 0.02
     bus = FakeBus({BASIS + "mouse_m": props(5, 64.0, modell="Modell A", serie="SN-M")})

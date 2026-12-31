@@ -36,6 +36,7 @@ class FakeRuntime:
     _loop=None
     def request_redraw(self, ctx=None): pass
     def notify(self, *a, **k): pass
+    def publish_plugin_status(self, *a): pass
 
 manifest = Manifest.model_validate(json.loads(
     (PLUGIN_DIR / "manifest.json").read_text()))
@@ -75,6 +76,30 @@ CASES = [
     ("transition",       {"transition": "Fade"},                    "SetCurrentSceneTransition"),
     ("virtual_cam",      {},                                        "ToggleVirtualCam"),
 ]
+
+async def falsches_passwort():
+    """Ein echter Websocket, der die Anmeldung wie OBS mit 4009 ablehnt."""
+    import msgpack, websockets
+    async def ablehnen(ws):
+        await ws.send(msgpack.packb({"op": 0, "d": {"rpcVersion": 1, "authentication": {
+            "salt": "salz", "challenge": "frage"}}}))
+        await ws.recv()
+        await ws.close(4009, "Authentication failed.")
+    echt=obsmod.simpleobsws.WebSocketClient.wait_until_identified
+    async def kurz(self, timeout=10): return await echt(self, timeout=0.5)
+    obsmod.simpleobsws.WebSocketClient.wait_until_identified=kurz
+    server=await websockets.serve(ablehnen, "127.0.0.1", 0, subprotocols=["obswebsocket.msgpack"])
+    for passwort in ("falsch", ""):
+        p=obsmod.ObsPlugin(manifest, services)
+        p.plugin_config.update(host="127.0.0.1", port=server.sockets[0].getsockname()[1],
+                               password=passwort)
+        meldungen=[]; p.notify_error=meldungen.append
+        await p._connect(); await p._connect()
+        check(f"{'mit falschem' if passwort else 'ohne'} Passwort: einmal gemeldet, Karte sagt es",
+              len(meldungen)==1 and "Passwort" in p.get_status()["detail"],
+              f"{meldungen} {p.get_status()}")
+    server.close(); await server.wait_closed()
+    obsmod.simpleobsws.WebSocketClient.wait_until_identified=echt
 
 async def main():
     print("== Jede Aktion sendet den richtigen Request ==")
@@ -156,6 +181,60 @@ async def main():
     check("Aufnahme pausiert", p.get_state("record", {}, ctx_for("record", {}))=="paused")
     p.connected=False
     check("ohne Verbindung 'offline'", p.get_state("scene", {}, ctx_for("scene", {}))=="offline")
+
+    print("\n== Pause und Neuverbindung sind nicht aus ==")
+    # OBS meldet in beiden Zuständen outputActive=false.
+    class Client:
+        def __init__(self): self.events = {}
+        def register_event_callback(self, callback, event): self.events[event] = callback
+    p=Probe(manifest, services); c=Client(); p._register_events(c)
+    async def melde(event, zustand, aktiv):
+        await c.events[event]({"outputActive": aktiv, "outputState": "OBS_WEBSOCKET_OUTPUT_"+zustand})
+    await melde("RecordStateChanged", "STARTED", True)
+    await melde("RecordStateChanged", "PAUSED", False)
+    check("eine pausierte Aufnahme steht auf Pause",
+          p.get_state("record", {}, ctx_for("record", {}))=="paused")
+    await p._activate("record_pause", {}, ctx_for("record_pause", {}))
+    check("und lässt sich fortsetzen", "ToggleRecordPause" in [r for r,_ in p.sent])
+    await melde("RecordStateChanged", "STOPPED", False)
+    check("gestoppt ist aus", p.get_state("record", {}, ctx_for("record", {}))=="off")
+
+    await melde("StreamStateChanged", "STARTED", True)
+    start=p.stream_started_at=p.stream_started_at-100
+    await melde("StreamStateChanged", "RECONNECTING", False)
+    check("beim Neuverbinden bleibt der Stream an", p.streaming)
+    p.sent.clear(); s=ctx_for("stream", {"confirm":True})
+    await p._activate("stream", s.settings, s)
+    check("und das Stoppen fragt weiter nach", p.sent==[], str(p.sent))
+    await melde("StreamStateChanged", "RECONNECTED", True)
+    check("die Laufzeit zählt durch", p.stream_started_at==start)
+    await melde("StreamStateChanged", "STOPPED", False)
+    check("gestoppt ist aus", not p.streaming and p.stream_started_at is None)
+
+    print("\n== Restzeit einer Medienquelle ==")
+    p=Probe(manifest, services); s=ctx_for("media", {"input":"Clip","show_time":True})
+    RESPONSES["GetMediaInputStatus"]={"mediaState":"OBS_MEDIA_STATE_PLAYING",
+                                      "mediaDuration":200000,"mediaCursor":75000}
+    await p.on_tick("media", s.settings, s)
+    check("steht auf der Taste", p.get_label("media", s.settings, s)=="02:05",
+          str(p.get_label("media", s.settings, s)))
+    aus=ctx_for("media", {"input":"Clip"})
+    check("nur wenn gewünscht", p.get_label("media", aus.settings, aus)=="Clip")
+    RESPONSES["GetMediaInputStatus"]={"mediaState":"OBS_MEDIA_STATE_PLAYING",
+                                      "mediaDuration":None,"mediaCursor":None}
+    await p.on_tick("media", s.settings, s)
+    check("ohne bekannte Dauer steht der Name da", p.get_label("media", s.settings, s)=="Clip")
+
+    print("\n== Alte Zustände überleben den Wechsel der Sammlung nicht ==")
+    p=Probe(manifest, services); c=Client(); p._register_events(c)
+    p._filter_states[("Cam","Chroma")]=True; p._item_states[("Main","Cam")]=True
+    p._mute_states["Mic"]=True
+    await c.events["CurrentSceneCollectionChanged"]({"sceneCollectionName":"Neu"})
+    check("alle Merker sind leer",
+          not (p._filter_states or p._item_states or p._mute_states))
+
+    print("\n== Falsches Passwort ==")
+    await falsches_passwort()
 
     print()
     print("FEHLGESCHLAGEN: "+", ".join(FAILS) if FAILS else "Alle Prüfungen bestanden.")

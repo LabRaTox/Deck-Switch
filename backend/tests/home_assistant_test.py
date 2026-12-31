@@ -17,6 +17,7 @@ import asyncio
 import json
 import pathlib
 import sys
+import socket
 import time
 import urllib.error
 
@@ -273,6 +274,23 @@ def pruefe_rest():
     check("Nicht erreichbar", "refused" in wirft(
         api.HomeAssistant("http://h", "t", oeffne=weg).zustaende))
 
+    def zu_langsam(*a):
+        raise TimeoutError("timed out")
+
+    langsam = api.HomeAssistant("http://h", "t", oeffne=zu_langsam)
+    check("Ein langer Dienst ist kein Fehler", wirft(langsam.dienst, "script.lang") is None)
+    check("Beim Lesen bleibt es einer", wirft(langsam.zustaende) is not None)
+    kaputt = api.HomeAssistant("http://127.0.0.1:80a", "t")
+    check("Kaputter Port wird gemeldet", wirft(kaputt.zustaende) is not None)
+
+    # Ein echter Socket, der die Anfrage annimmt und schweigt.
+    lauscher = socket.create_server(("127.0.0.1", 0))
+    alt, api.TIMEOUT_S = api.TIMEOUT_S, 0.3
+    stumm = api.HomeAssistant(f"http://127.0.0.1:{lauscher.getsockname()[1]}", "t")
+    check("Auch über echtes HTTP", wirft(stumm.dienst, "script.lang") is None)
+    api.TIMEOUT_S = alt
+    lauscher.close()
+
     nicht_eingerichtet = api.HomeAssistant()
     check("Ohne Einrichtung kein Aufruf", wirft(nicht_eingerichtet.zustaende) is not None)
 
@@ -365,6 +383,21 @@ async def pruefe_live():
     check("Kein weiterer Versuch", len(verbinder.aufrufe) == 1)
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
+
+    print("Live: Wecken")
+    live.BACKOFF_START_S = 30.0
+    verbinder = Verbinder(OSError("weg"), FakeWs())
+    verbindung = live.Live(ha, lambda: {"light.a"}, lambda: None, verbinde=verbinder)
+    task = asyncio.create_task(verbindung.laufe())
+    await warte(lambda: bool(verbindung.fehler))
+    await asyncio.sleep(0.02)
+    verbindung.wecke()
+    check("Ein geglückter Befehl verkürzt das Warten",
+          await warte(lambda: "light.a" in verbindung.stand))
+    check("Höchstens eine Minute Pause", live.BACKOFF_MAX_S <= 60)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    live.BACKOFF_START_S = 0.01
 
     print("Live: Abbruch")
     wackel = FakeWs()
@@ -581,8 +614,13 @@ async def pruefe_plugin():
     plugin, dienste = baue({"url": "http://ha:1", "token": "t"})
     await plugin.setup()
     check("Schleife läuft", plugin._live_task is not None and not plugin._live_task.done())
+    await asyncio.gather(plugin._neustart(), plugin._neustart(), plugin._neustart())
+    laufende = [t for t in asyncio.all_tasks() if t.get_name() == "home-assistant-live"]
+    check("Mehrere Änderungen, eine Schleife", len(laufende) == 1, len(laufende))
     await plugin.teardown()
     check("Schleife beendet", plugin._live_task is None)
+    for t in laufende:
+        t.cancel()
 
 
 def pruefe_manifest():
@@ -590,8 +628,7 @@ def pruefe_manifest():
     roh = (PLUGIN_DIR / "manifest.json").read_text(encoding="utf-8")
     manifest = json.loads(roh)
     Manifest.model_validate(manifest)
-    check("Erste Fassung ohne changelog", manifest["version"] == "1.0.0" and
-          "changelog" not in manifest)
+    check("Changelog in beiden Sprachen", set(manifest.get("changelog", {})) == {"de", "en"})
     check("Kein Gedankenstrich", "—" not in roh)
     check("Kategorie", manifest["category"] == "smarthome")
     check("websockets ist genannt", any(p.startswith("websockets")

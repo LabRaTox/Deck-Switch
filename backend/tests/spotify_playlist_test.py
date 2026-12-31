@@ -54,6 +54,7 @@ def load_plugin_module():
     stub = types.ModuleType(f"{paket}.mpris")
     stub.LOOP_CYCLE = []
     stub.MprisPlayer = object
+    stub.base_name = lambda name: name
     sys.modules[f"{paket}.mpris"] = stub
 
     spec.loader.exec_module(module)
@@ -84,6 +85,43 @@ def test_uri(module):
     for raw, expected in cases:
         got = module.spotify_uri(raw)
         check(f"{raw[:46] or '(leer)'} → {expected}", got == expected, repr(got))
+
+
+def test_player_name():
+    print("\n== Player-Name ohne Instanz-Nummer ==")
+    from mpris import base_name
+    for raw, expected in [
+        ("firefox.instance_1_38", "firefox"),
+        ("chromium.instance12345", "chromium"),
+        ("spotify", "spotify"),
+        ("org.kde.elisa", "org.kde.elisa"),
+        ("", ""),
+    ]:
+        check(f"{raw or '(leer)'} → {expected or '(leer)'}", base_name(raw) == expected,
+              base_name(raw))
+
+
+def test_stream_off_loop(module):
+    print("\n== pactl läuft nicht im Event-Loop ==")
+    import threading
+    plugin = module.SpotifyPlugin.__new__(module.SpotifyPlugin)
+    threads = []
+
+    class Audio:
+        def list_streams(self):
+            threads.append(threading.current_thread())
+            return [{"index": 1, "name": "Spotify", "volume": 0.5, "muted": False}]
+        def change_stream_volume(self, *a): pass
+        def toggle_stream_mute(self, *a): pass
+
+    plugin.services = types.SimpleNamespace(
+        audio=Audio(), runtime=types.SimpleNamespace(request_redraw=lambda: None))
+    plugin.plugin_config = {}
+    plugin._stream_cache = None
+    asyncio.run(plugin._change_volume(5))
+    asyncio.run(plugin._toggle_mute())
+    check("die Streamliste kommt aus einem Thread",
+          len(threads) == 2 and threading.main_thread() not in threads, str(threads))
 
 
 #: Zwei Titel, gegen die geprüft wird. Zwei, weil einer nicht reicht: Läuft
@@ -128,10 +166,12 @@ async def test_live():
 def main(argv):
     module = load_plugin_module()
     test_uri(module)
+    test_player_name()
+    test_stream_off_loop(module)
 
     if "--live" in argv:
         # Der Platzhalter darf den echten Import nicht blockieren.
-        del sys.modules["mpris"]
+        sys.modules.pop("mpris", None)
         asyncio.run(test_live())
 
     print()

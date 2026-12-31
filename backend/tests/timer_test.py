@@ -17,6 +17,7 @@ import asyncio
 import json
 import pathlib
 import sys
+import time
 from datetime import datetime, timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -25,7 +26,7 @@ PLUGIN_DIR = pathlib.Path(__file__).resolve().parents[2] / "plugin-sources" / "t
 import _pluginlader  # noqa: E402
 _pluginlader.ueberspringe_ohne(PLUGIN_DIR)
 
-from deckswitch.config import Appearance, Slot, default_config  # noqa: E402
+from deckswitch.config import Appearance, Page, Profile, Slot, Step, default_config  # noqa: E402
 from deckswitch.plugins.base import Manifest, Services, SlotContext  # noqa: E402
 from deckswitch.services.icons import IconService  # noqa: E402
 from deckswitch.services.render import RenderService  # noqa: E402
@@ -81,6 +82,11 @@ services = Services(
 def ctx_for(action, settings, *, index=0, input_type="key"):
     slot = Slot(plugin_id="timer", action_id=action, settings=settings,
                 appearance=Appearance())
+    # Wie in der App: Was bedient wird, steht auch in der Konfiguration.
+    profil = config.profiles.setdefault(
+        "pr", Profile(id="pr", root_page_id="p", pages={"p": Page(id="p")}))
+    config.decks = {}
+    profil.pages["p"].slots(input_type)[index] = slot
     return SlotContext(
         action_id=action, settings=settings, appearance=slot.appearance,
         input_type=input_type, index=index, page_id="p", profile_id="pr",
@@ -119,7 +125,221 @@ def main() -> int:
     return asyncio.run(laufzeit())
 
 
+def neues_plugin():
+    """Eigenes Plugin mit eigener Konfiguration: ein Profil, eine Seite."""
+    eigene = default_config()
+    eigene.profiles = {"pr": Profile(id="pr", root_page_id="p", pages={"p": Page(id="p")})}
+    eigene.decks = {}
+    dienste = Services(
+        audio=None, icons=icons, render=services.render, runtime=FakeRuntime(),
+        config=eigene, plugin_dir=PLUGIN_DIR, sound=FakeSound(),
+    )
+    return timermod.TimerPlugin(manifest, dienste), eigene.profiles["pr"].pages["p"], dienste
+
+
+def kontext(dienste, slot, *, index=0, input_type="key"):
+    return SlotContext(
+        action_id=slot.action_id, settings=slot.settings, appearance=slot.appearance,
+        input_type=input_type, index=index, page_id="p", profile_id="pr",
+        size=(120, 120) if input_type == "key" else (200, 100),
+        services=dienste, slot=slot,
+    )
+
+
+def slot_fuer(aktion, **settings):
+    return Slot(plugin_id="timer", action_id=aktion, settings=settings, appearance=Appearance())
+
+
+class falsche_uhr:
+    """Stellt ``datetime.now`` im Plugin."""
+
+    def __init__(self, zeit):
+        self.zeit = zeit
+
+    def __enter__(self):
+        aussen = self
+
+        class Uhr(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return aussen.zeit
+
+        self.vorher, timermod.datetime = timermod.datetime, Uhr
+        return self
+
+    def __exit__(self, *_):
+        timermod.datetime = self.vorher
+
+
+def abgleich_mit_der_konfiguration() -> None:
+    print("\n== Was gelöscht ist, klingelt nicht ==")
+    sieben = datetime(2026, 8, 18, 7, 0, 1)
+    plugin, seite, dienste = neues_plugin()
+    seite.keys[0] = slot_fuer("alarm", time="07:00")
+    with falsche_uhr(sieben) as uhr:
+        plugin._suche_wecker()
+        plugin._runde()
+        check("der Wecker klingelt", len(dienste.sound.gespielt) == 1)
+        del seite.keys[0]
+        plugin._suche_wecker()
+        check("gelöscht wird er still", dienste.sound.gestoppt == ["p:key:0:alarm"],
+              str(dienste.sound.gestoppt))
+        uhr.zeit = sieben + timedelta(days=1)
+        plugin._runde()
+        check("und klingelt am nächsten Tag nicht", len(dienste.sound.gespielt) == 1)
+
+    plugin, seite, dienste = neues_plugin()
+    seite.keys[0] = slot_fuer("alarm", time="07:00")
+    profile = dienste.config.profiles
+    profile["b"] = Profile(id="b", root_page_id="q", pages={"q": Page(id="q")})
+    from deckswitch.config import DeckBinding
+    dienste.config.decks = {"D": DeckBinding(serial="D", profile_id="pr")}
+    with falsche_uhr(datetime(2026, 8, 18, 6, 0)) as uhr:
+        plugin._suche_wecker()
+        ctx = kontext(dienste, seite.keys[0])
+        plugin.on_dial_rotate("alarm", ctx.settings, 6, ctx)   # 07:30
+        dienste.config.decks["D"].profile_id = "b"
+        plugin._suche_wecker()
+        uhr.zeit = datetime(2026, 8, 18, 7, 30, 1)
+        plugin._runde()
+        check("in einem abgewählten Profil schweigt er", dienste.sound.gespielt == [])
+
+        class Deck:
+            base_profile_id = "pr"
+        dienste.runtime.decks = {"D": Deck()}
+        plugin._suche_wecker()
+        uhr.zeit = datetime(2026, 8, 19, 7, 30, 1)
+        plugin._runde()
+        check("leiht nur ein Fenster das Profil, klingelt er zur gedrehten Zeit",
+              len(dienste.sound.gespielt) == 1, str(dienste.sound.gespielt))
+
+    print("\n== Zweige und Schritte behalten ihre Uhr ==")
+    plugin, seite, dienste = neues_plugin()
+    halten = slot_fuer("countdown", duration="5:00")
+    seite.keys[1] = Slot(plugin_id="system", action_id="launch", long_press=halten)
+    schritt = Step(plugin_id="timer", action_id="stopwatch")
+    seite.dials[0] = Slot(plugin_id="x", action_id="y", stack=[
+        Slot(plugin_id="multi", action_id="chain", steps=[schritt])])
+    a = kontext(dienste, halten, index=1)
+    b = kontext(dienste, slot_fuer("stopwatch"), input_type="dial")
+    plugin.on_key_down("countdown", a.settings, a)
+    plugin.on_key_down("stopwatch", b.settings, b)
+    plugin._suche_wecker()
+    check("beide laufen nach dem Abgleich weiter",
+          sorted(plugin._laeufe) == ["p:dial:0:stopwatch", "p:key:1:countdown"],
+          str(sorted(plugin._laeufe)))
+    check("ein Wecker auf „Halten“ klingelt nicht ungefragt", not any(
+        a == "alarm" for a, _ in plugin._bekannt.values()))
+
+
+def verschlafene_minute() -> None:
+    print("\n== Standby und Zeitumstellung ==")
+    tag = datetime(2026, 8, 18)
+
+    def lauf(zeiten, **settings):
+        """Wie oft es klingelt, wenn der Wächter zu diesen Zeiten nachsieht."""
+        plugin, _, _ = neues_plugin()
+        uhrlauf, anzahl = timermod.Lauf(), 0
+        with falsche_uhr(zeiten[0]) as uhr:
+            for uhr.zeit in zeiten:
+                anzahl += plugin._wecker_faellig(uhrlauf, settings)
+        return anzahl
+
+    check("eine verschlafene Minute wird nachgeholt",
+          lauf([tag.replace(hour=6, minute=50), tag.replace(hour=7, minute=20)], time="07:00") == 1)
+    check("nach mehreren Stunden nicht mehr",
+          lauf([tag.replace(hour=6, minute=50), tag.replace(hour=11)], time="07:00") == 0)
+    check("auch über Mitternacht",
+          lauf([tag.replace(hour=23, minute=40), tag + timedelta(days=1, minutes=5)],
+               time="23:50") == 1)
+    luecke = datetime(2026, 3, 29)
+    check("die ausgefallene Stunde im Frühjahr",
+          lauf([luecke.replace(hour=1, minute=59, second=59), luecke.replace(hour=3)],
+               time="02:00") == 1)
+    herbst = datetime(2026, 10, 25)
+    check("die doppelte Stunde im Herbst klingelt einmal",
+          lauf([herbst.replace(hour=2, minute=29), herbst.replace(hour=2, minute=30),
+                herbst.replace(hour=2, minute=59), herbst.replace(hour=2, minute=0),
+                herbst.replace(hour=2, minute=30), herbst.replace(hour=3, minute=1)],
+               time="02:30") == 1)
+
+    vorher = timermod.uhr
+    stand = [100.0]
+    timermod.uhr = lambda: stand[0]
+    try:
+        uhr = timermod.Lauf(dauer=1800)
+        uhr.starte()
+        stand[0] += 1800
+        check("ein Countdown läuft über die Standby-Uhr", uhr.rest() == 0)
+    finally:
+        timermod.uhr = vorher
+    check("und die zählt den Standby mit",
+          abs(vorher() - time.clock_gettime(time.CLOCK_BOOTTIME)) < 1)
+
+
+def stapel_und_formular() -> None:
+    print("\n== Zwei Uhren im selben Dial-Stapel ==")
+    plugin, seite, dienste = neues_plugin()
+    grund, zweiter = slot_fuer("countdown", duration="5:00"), slot_fuer("countdown", duration="9:00")
+    grund.stack = [zweiter]
+    seite.dials[0] = grund
+    a = kontext(dienste, grund, input_type="dial")
+    b = kontext(dienste, zweiter, input_type="dial")
+    plugin.on_dial_push("countdown", a.settings, a)
+    check("die eine läuft, die andere nicht",
+          plugin.get_state("countdown", a.settings, a) == "laeuft"
+          and plugin.get_state("countdown", b.settings, b) == "bereit")
+    plugin._suche_wecker()
+    check("der Abgleich lässt beide stehen", len(plugin._laeufe) == 1, str(list(plugin._laeufe)))
+    zurueck = slot_fuer("countdown", duration="5:00", on_press="reset")
+    grund.long_press = zurueck
+    c = kontext(dienste, zurueck, input_type="dial")
+    plugin.on_dial_push("countdown", c.settings, c)
+    check("Halten trifft dieselbe Uhr", plugin.get_state("countdown", a.settings, a) == "bereit")
+
+    print("\n== Das Formular schlägt ältere Eingaben am Dial ==")
+    plugin, seite, dienste = neues_plugin()
+    slot = seite.dials[0] = slot_fuer("alarm", time="07:00", armed=True)
+    ctx = kontext(dienste, slot, input_type="dial")
+    plugin.on_dial_rotate("alarm", slot.settings, 2, ctx)
+    plugin.on_dial_push("alarm", slot.settings, ctx)
+    lauf = plugin._hole("alarm", slot.settings, ctx)
+    check("gedreht und ausgeschaltet", plugin._weckzeit(lauf, slot.settings) == 430
+          and not plugin._scharf(lauf, slot.settings))
+    slot.settings = {"time": "09:00", "armed": True}
+    ctx = kontext(dienste, slot, input_type="dial")
+    plugin._hole("alarm", slot.settings, ctx)
+    check("eine neue Zeit im Formular gilt", plugin._weckzeit(lauf, slot.settings) == 540)
+    check("ausgeschaltet bleibt er", not plugin._scharf(lauf, slot.settings))
+    lauf.verbraucht = True
+    plugin.on_dial_rotate("alarm", slot.settings, 1, ctx)
+    check("Drehen macht einen aufgebrauchten Wecker wieder scharf", not lauf.verbraucht)
+
+
+def ton_und_rahmen() -> None:
+    print("\n== Lautstärke null und blinkender Rahmen ==")
+    plugin, seite, dienste = neues_plugin()
+    plugin._klingle("x", {"volume": 0}, standard_wiederholung=False)
+    check("0 % sind 0 %", dienste.sound.gespielt[-1]["volume"] == 0,
+          str(dienste.sound.gespielt[-1]["volume"]))
+    slot = seite.keys[0] = slot_fuer("countdown", duration="5:00")
+    ctx = kontext(dienste, slot)
+    plugin._hole("countdown", slot.settings, ctx).fertig = True
+    plugin.on_tick("countdown", slot.settings, ctx)
+    vorher = dienste.runtime.redraws
+    plugin.on_tick("countdown", slot.settings, ctx)
+    check("abgelaufen zeichnet jeder Tick neu", dienste.runtime.redraws == vorher + 1)
+    bilder = []
+    for ctx.frame_time in (10.1, 11.1):
+        bilder.append(plugin.render("countdown", slot.settings, ctx).tobytes())
+    check("und der Rahmen wechselt von Sekunde zu Sekunde", bilder[0] != bilder[1])
+
+
 async def laufzeit() -> int:
+    abgleich_mit_der_konfiguration()
+    verschlafene_minute()
+    stapel_und_formular()
+    ton_und_rahmen()
     plugin = timermod.TimerPlugin(manifest, services)
     await plugin.setup()
     klang: FakeSound = services.sound
@@ -157,7 +377,7 @@ async def laufzeit() -> int:
         plugin.on_key_down("countdown", einstellungen, ctx)
         check("ein Druck stellt ihn ab",
               plugin.get_state("countdown", einstellungen, ctx) == "bereit")
-        check("und beendet den Klang", ctx.key in klang.gestoppt)
+        check("und beendet den Klang", f"{ctx.key}:countdown" in klang.gestoppt)
 
         print("\n== Pause und Zurücksetzen ==")
         einstellungen = {"duration": "10:00"}
@@ -223,13 +443,12 @@ async def laufzeit() -> int:
               not plugin._wecker_faellig(lauf, ctx.settings))
 
         faellig = {"time": jetzt, "days": "daily", "armed": True}
+        lauf.geprueft = None
         check("zur eingestellten Minute schon",
               plugin._wecker_faellig(lauf, faellig))
         check("aber nicht zweimal in derselben Minute",
-              (lauf.__setattr__("zuletzt_geklingelt",
-                                datetime.now().strftime("%Y-%m-%d %H:%M")),
-               not plugin._wecker_faellig(lauf, faellig))[1])
-        lauf.zuletzt_geklingelt = ""
+              not plugin._wecker_faellig(lauf, faellig))
+        lauf.geprueft = None
 
         heute_wochentag = datetime.now().weekday() < 5
         check("Montag bis Freitag gilt nur werktags",
@@ -348,14 +567,14 @@ async def laufzeit() -> int:
               len(klang.gespielt) == vorher + 1, str(len(klang.gespielt) - vorher))
 
         plugin.on_key_down("alarm", wecker.settings, wecker)
-        check("der Druck beendet ihn", wecker.key in klang.gestoppt)
+        check("der Druck beendet ihn", f"{wecker.key}:alarm" in klang.gestoppt)
         check("und die Kachel ist wieder ruhig",
               plugin.get_state("alarm", wecker.settings, wecker) != "klingelt",
               plugin.get_state("alarm", wecker.settings, wecker))
 
         einmal = dict(wecker.settings, repeat=False)
         lauf_wecker = plugin._hole("alarm", einmal, wecker)
-        lauf_wecker.zuletzt_geklingelt = ""
+        lauf_wecker.geprueft = None
         plugin._runde()
         check("abgeschaltet klingelt er nur einmal",
               klang.gespielt[-1]["loop"] is False, json.dumps(klang.gespielt[-1]))

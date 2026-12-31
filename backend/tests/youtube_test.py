@@ -60,6 +60,8 @@ PROTOKOLL: list[dict] = []
 #: Zustand der Sendung, je Prüfung umgestellt: "", "ready" oder "live".
 SENDUNG = "live"
 ZUSCHAUER = "1234"
+#: Ob die Sendung einen Vorschau-Stream hat.
+VORSCHAU = False
 #: Steht hier etwas, antwortet die API damit als Fehler.
 FEHLER: tuple[int, dict] | None = None
 
@@ -70,6 +72,7 @@ def _broadcast(status: str) -> dict:
             "id": "sendung-1",
             "snippet": {"title": "Freitagsstream", "liveChatId": "chat-1"},
             "status": {"lifeCycleStatus": status},
+            "contentDetails": {"monitorStream": {"enableMonitorStream": VORSCHAU}},
         }],
     }
 
@@ -116,7 +119,11 @@ class Handler(BaseHTTPRequestHandler):
                                       "snippet": {"title": "LabRaTox"}}]})
         elif pfad == "/liveBroadcasts":
             gesucht = eintrag["abfrage"].get("broadcastStatus")
-            if SENDUNG == "live" and gesucht == "active":
+            if eintrag["abfrage"].get("id"):
+                self._antwort(_broadcast(SENDUNG))
+            elif SENDUNG == "testing" and gesucht == "active":
+                self._antwort(_broadcast("testing"))
+            elif SENDUNG == "live" and gesucht == "active":
                 self._antwort(_broadcast("live"))
             elif SENDUNG == "ready" and gesucht == "upcoming":
                 self._antwort(_broadcast("ready"))
@@ -142,8 +149,8 @@ class Handler(BaseHTTPRequestHandler):
             self._antwort({"access_token": "zugriff-1", "refresh_token": "erneuern-1",
                            "expires_in": 3600})
         elif pfad == "/liveBroadcasts/transition":
-            neu = "live" if eintrag["abfrage"].get("broadcastStatus") == "live" else "complete"
-            globals()["SENDUNG"] = "live" if neu == "live" else ""
+            neu = eintrag["abfrage"].get("broadcastStatus")
+            globals()["SENDUNG"] = "" if neu == "complete" else neu
             self._antwort(_broadcast(neu)["items"][0])
         else:
             self._antwort({"id": "ok"})
@@ -193,6 +200,9 @@ class FakeRuntime:
     def notify(self, *a, **k):
         pass
 
+    def publish_plugin_status(self, *a):
+        pass
+
 
 services = Services(audio=None, icons=icons, render=RenderService(icons),
                     runtime=FakeRuntime(), config=config, plugin_dir=PLUGIN_DIR)
@@ -210,7 +220,7 @@ def ctx_for(action, settings, *, index=0, input_type="key"):
 
 
 async def main() -> int:
-    global SENDUNG, FEHLER
+    global SENDUNG, FEHLER, VORSCHAU
     port = freier_port()
     server = HTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -251,7 +261,15 @@ async def main() -> int:
         check("der Status zeigt darauf", leer.get_status()["connected"] is False)
 
         print("\n== Anmeldung über Gerätecode ==")
-        start = await plugin.gui_command("verbinden", {})
+        gespeichert = []
+        plugin.services.runtime.save_config = lambda: gespeichert.append(dict(plugin.plugin_config))
+        kennung, geheimnis = plugin.api.client_id, plugin.api.client_secret
+        plugin.api.client_id = "veraltet"
+        start = await plugin.gui_command(
+            "verbinden", {"config": {"client_id": kennung, "client_secret": geheimnis}})
+        check("Verbinden speichert erst die Formularwerte",
+              start["saved"] is True and len(gespeichert) == 1
+              and gespeichert[0]["client_id"] == kennung == plugin.api.client_id, str(gespeichert))
         check("der Code kommt zurück", start["code"] == "ABCD-EFGH", str(start))
         check("mit Googles Adresse zum Eintippen",
               start["url"] == "https://www.google.com/device", str(start))
@@ -320,8 +338,8 @@ async def main() -> int:
         PROTOKOLL.clear()
         ctx = ctx_for("chat", {"message": "Danke fürs Zuschauen!"})
         await plugin.on_key_down("chat", ctx.settings, ctx)
-        anfrage = letzte("/liveChatMessages", "POST")
-        check("chat → POST /liveChatMessages", anfrage is not None)
+        anfrage = letzte("/liveChat/messages", "POST")
+        check("chat → POST /liveChat/messages", anfrage is not None)
         if anfrage:
             schnipsel = anfrage["rumpf"]["snippet"]
             check("mit der Chat-Kennung der laufenden Sendung",
@@ -359,7 +377,7 @@ async def main() -> int:
         except apimod.YouTubeError as exc:
             meldung = str(exc)
         check("die Nachricht geht gar nicht erst raus",
-              letzte("/liveChatMessages") is None,
+              letzte("/liveChat/messages") is None,
               json.dumps([e["pfad"] for e in PROTOKOLL]))
         check("und die Meldung sagt, woran es liegt",
               "läuft" in meldung and "ready" in meldung, meldung[:110])
@@ -415,6 +433,58 @@ async def main() -> int:
         await plugin.on_key_down("stream", {}, ctx_for("stream", {}))
         check("und schickt keinen Übergang",
               letzte("/liveBroadcasts/transition") is None,
+              json.dumps([e["pfad"] for e in PROTOKOLL]))
+
+        print("\n== Ging die Sendung von selbst live, beendet „Starten“ sie nicht ==")
+        SENDUNG = "ready"
+        plugin.api.vergiss()
+        await plugin._hole_stand()
+        SENDUNG = "live"
+        PROTOKOLL.clear()
+        ctx = ctx_for("stream", {"confirm": True}, index=5)
+        await plugin.on_key_down("stream", ctx.settings, ctx)
+        check("der Druck schickt keinen Übergang",
+              letzte("/liveBroadcasts/transition") is None,
+              json.dumps([e["abfrage"] for e in PROTOKOLL]))
+        check("und die Taste zeigt danach den wahren Stand",
+              plugin.get_state("stream", ctx.settings, ctx) == "live",
+              str(plugin.get_state("stream", ctx.settings, ctx)))
+
+        print("\n== Mit Vorschau-Stream geht es über testing nach live ==")
+        apimod.VORSCHAU_TAKT_S = 0.01
+        VORSCHAU = True
+        SENDUNG = "ready"
+        plugin.api.vergiss()
+        await plugin._hole_stand()
+        PROTOKOLL.clear()
+        await plugin.on_key_down("stream", ctx.settings, ctx)
+        wege = [e["abfrage"]["broadcastStatus"] for e in PROTOKOLL
+                if e["pfad"] == "/liveBroadcasts/transition"]
+        check("erst testing, dann live", wege == ["testing", "live"], str(wege))
+        SENDUNG = "testing"
+        plugin.api.vergiss()
+        await plugin._hole_stand()
+        check("testing gilt nicht als live",
+              plugin.get_state("stream", ctx.settings, ctx) == "bereit",
+              str(plugin.get_state("stream", ctx.settings, ctx)))
+        PROTOKOLL.clear()
+        await plugin.on_key_down("stream", ctx.settings, ctx)
+        wege = [e["abfrage"]["broadcastStatus"] for e in PROTOKOLL
+                if e["pfad"] == "/liveBroadcasts/transition"]
+        check("ein Druck schaltet sie live, statt sie zu beenden", wege == ["live"], str(wege))
+        VORSCHAU = False
+
+        print("\n== „Keine Sendung“ wird ebenfalls festgehalten ==")
+        SENDUNG = ""
+        plugin.api.vergiss()
+        PROTOKOLL.clear()
+        for _ in range(5):
+            await plugin._hole_stand()
+        check("fünf Runden kosten zwei Einheiten", einheiten() == 2, f"{einheiten()} Einheiten")
+        SENDUNG = "live"
+        await plugin.on_key_down("chat", {"message": "Hallo"}, ctx_for("chat", {"message": "Hallo"}))
+        check("ein Druck auf Chat sieht trotzdem neu nach",
+              letzte("/liveChat/messages", "POST") is not None,
               json.dumps([e["pfad"] for e in PROTOKOLL]))
 
         print("\n== Das Kontingent wird nicht verbrannt ==")
@@ -491,6 +561,21 @@ async def main() -> int:
         check("große Zahlen werden gekürzt",
               (ytmod._zahl(999), ytmod._zahl(1234), ytmod._zahl(45678)) == ("999", "1,2k", "46k"),
               str((ytmod._zahl(999), ytmod._zahl(1234), ytmod._zahl(45678))))
+
+        print("\n== Eine verworfene Anmeldung steht auf der Karte ==")
+        FEHLER = (400, {"error": "invalid_grant",
+                        "error_description": "Token has been expired or revoked."})
+        plugin.api.anmeldung.laeuft_ab = 1.0
+        plugin.api.vergiss()
+        await plugin._hole_stand()
+        stand = plugin.get_status()
+        check("die Karte sagt, dass neu verbunden werden muss",
+              not stand["connected"] and "neu verbinden" in stand["detail"], str(stand))
+        PROTOKOLL.clear()
+        await plugin._hole_stand()
+        check("und es wird nicht weiter gefragt", zaehle() == 0,
+              json.dumps([e["pfad"] for e in PROTOKOLL]))
+        FEHLER = None
 
         print("\n== Abmelden ==")
         await plugin.gui_command("abmelden", {})

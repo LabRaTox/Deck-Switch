@@ -58,7 +58,7 @@ class FakeGitHub:
         self.scopes = "read:user"
         self.inbox = {"pulls": 3, "reviews": 1, "issues": 0}
         self.stars, self.history_fails = 1247, False
-        self.redirected = 0
+        self.redirected, self.moved_to = 0, ""
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -90,6 +90,9 @@ class FakeGitHub:
             self.redirected += 1
         if handler.headers.get("Authorization") != f"Bearer {self.TOKEN}":
             status, body = 401, {"message": "Bad credentials"}
+        elif handler.path.startswith("/repos/octo/old/"):
+            status = 301
+            headers["Location"] = handler.path.replace("/repos/octo/old", f"{self.moved_to or self.url}/repositories/1")
         elif self.fault:
             status, extra, body = self.fault
             headers |= extra
@@ -230,6 +233,15 @@ def test_client():
         fake.fault = fault
         check(name, error_kind(c.inbox) == kind)
     check("a redirect is not followed with the token", fake.redirected == 0)
+    fake.fault = None
+    fake.history_fails = False
+    check("a renamed repository still has its runs", len(c.runs("octo/old")) == 4)
+    check("and its history", bool(c.repo("octo/old").gained))
+    other = FakeGitHub()
+    fake.moved_to = other.url
+    check("the token never goes to another server",
+          error_kind(lambda: c.runs("octo/old")) == "failed" and not other.requests)
+    other.close()
     fake.close()
     check("nobody there", error_kind(c.inbox) == "unreachable")
     names = {"cli/cli": "cli/cli", " https://github.com/cli/cli.git ": "cli/cli",
@@ -253,10 +265,13 @@ def test_source():
         return names
 
     s = make()
+    told = []
+    s.on_account = lambda: told.append((s.login, s.error("contributions")))
     check("nothing is asked that nobody shows", run(s) == [])
     s.want("contributions")
     run(s)
     check("everything is there", s.complete and s.days()[TODAY - DAY] == (3, 2))
+    check("a new account is reported once", told == [("octo", "")], told)
     check("the file is private", path.stat().st_mode & 0o777 == 0o600)
     s.want("contributions")
     check("nothing before the interval is over", run(s) == [])
@@ -450,7 +465,7 @@ def test_plugin():
     check("a key goes through the weeks", (first, p.view("graph", {"range": "month"}, ctx)) == ("4w", "8w"))
 
     opened = []
-    real, module.subprocess.Popen = module.subprocess.Popen, lambda command, **k: opened.append(command[1])
+    real, module.subprocess.Popen = module.subprocess.Popen, lambda command, **k: opened.append(command[-1])
     try:
         for action, settings in (("inbox", {"which": "reviews"}), ("goal", {}), ("workflow", {}),
                                  ("repository", {"show": "issues"}), ("inbox", {"which": "all"})):

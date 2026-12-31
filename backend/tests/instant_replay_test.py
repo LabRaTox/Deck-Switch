@@ -252,7 +252,14 @@ async def test_lauf():
     clip.scratch["ergebnis"] = ("gespeichert", time.monotonic() - 10)
     check("Bestätigung läuft ab", plugin.get_state("save", clip.settings, clip) == "bereit")
 
+    plugin.plugin_config["buffer"] = 300
+    lang = belegung(plugin, "save", {"seconds": 120})
+    check("Eine geänderte Länge zählt erst nach dem Neustart",
+          plugin._laenge(lang.settings, lang) == 0 and "60" in plugin.get_status()["detail"],
+          plugin.get_status())
+
     await plugin.on_key_down("toggle", {}, an)
+    check("Danach gilt sie", plugin._laenge(lang.settings, lang) == 120)
     check("Aus nach dem Stoppen", plugin.get_state("toggle", {}, an) == "aus")
     check("Prozess ist weg", not lebt(pid))
     check("Socket ist weg", not plugin._rekorder.socket.exists())
@@ -411,7 +418,7 @@ async def test_monitore():
 def test_manifest():
     print("Manifest")
     roh = json.loads((PLUGIN_DIR / "manifest.json").read_text(encoding="utf-8"))
-    check("Erste Fassung ohne changelog", "changelog" not in roh and roh["version"] == "1.0.0")
+    check("Changelog in beiden Sprachen", set(roh["changelog"]) == {"de", "en"})
     check("Braucht die App mit Abhängigkeiten", roh["min_app_version"] == "1.4.1")
     check("Abhängigkeit gültig", angegeben(roh["dependencies"])["system"]
           == [{"arch": "gpu-screen-recorder"}])

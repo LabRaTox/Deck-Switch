@@ -504,6 +504,59 @@ def pruefe_http():
         finally:
             cl.fetch = echt
 
+        # Fällt CodexBar nach einem guten Stand aus, bleibt der Rest stehen.
+        token.write_text(f"CODEXBAR_DASHBOARD_TOKEN={attrappe.TOKEN}\n")
+        poller = pl.Poller()
+        waehrend = []
+        echte_pace = cb.fetch_pace
+        cb.fetch_pace = lambda *a, **k: waehrend.append((poller.polls, poller.snapshot)) or {}
+        try:
+            poller.poll(settings)
+        finally:
+            cb.fetch_pace = echte_pace
+        check("der erste Stand steht schon vor den Zusatzabrufen, die Runde zählt erst am Ende",
+              waehrend and waehrend[0][0] == 0 and waehrend[0][1] is not None and poller.polls == 1)
+        poller.snapshot.generated_at = md.utcnow() - timedelta(days=1)
+        namen = [p.id for p in poller.snapshot.providers]
+        token.write_text("CODEXBAR_DASHBOARD_TOKEN=falsch\n")
+        cl.fetch = lambda path=cl.CREDENTIALS: md.Snapshot(
+            providers=[cl.parse_usage(fixture("claude-oauth-usage.json"))],
+            generated_at=md.utcnow(), source="claude")
+        try:
+            for _ in range(2):
+                poller.poll(pl.PollSettings(url=attrappe.url, token_file=str(token)))
+            jetzt = poller.current()
+            check("Aussetzer: alle Anbieter bleiben", [p.id for p in jetzt.providers] == namen)
+            check("nur Claude ist frisch", [p.id for p in jetzt.providers if not p.stale] == ["claude"])
+            cl.fetch = ohne_login
+            davor = poller.snapshot
+            poller.poll(pl.PollSettings(url=attrappe.url, token_file=str(token)))
+            check("ohne Claude-Login bleibt der Stand ganz", poller.snapshot is davor)
+        finally:
+            cl.fetch = echt
+
+        # Zu viele Anfragen: Danach ist Ruhe.
+        datei = pathlib.Path(tmp) / "claude.json"
+        datei.write_text(json.dumps({"claudeAiOauth": {"accessToken": "x"}}))
+        anfragen = []
+
+        def zu_viele(request, timeout=None):
+            anfragen.append(1)
+            raise cl.urllib.error.HTTPError(request.full_url, 429, "x", {"Retry-After": "900"}, None)
+
+        echtes_urlopen, cl.urllib.request.urlopen = cl.urllib.request.urlopen, zu_viele
+        try:
+            for _ in range(2):
+                try:
+                    cl.fetch(str(datei))
+                except cb.SourceError:
+                    pass
+            pause = cl._blocked_until - cl.time.monotonic()
+        finally:
+            cl.urllib.request.urlopen = echtes_urlopen
+            cl._blocked_until = 0.0
+        check("429: Retry-After wird eingehalten", len(anfragen) == 1 and 890 < pause <= 900, str(pause))
+
         # Ist der Dienst weg, meldet der Poller „unreachable“ und behält den letzten Stand.
         token.write_text(f"CODEXBAR_DASHBOARD_TOKEN={attrappe.TOKEN}\n")
         poller = pl.Poller()
@@ -634,7 +687,13 @@ async def pruefe_plugin():
     plugin.refresh = zaehlen
     await plugin.on_key_down("provider", s, ctx)
     ctx.scratch["pressed_at"] -= 0.8
+    gestartet = []
+    plugin.run_async = gestartet.append
     await plugin.on_key_up("provider", s, ctx)
+    check("langer Druck wartet nicht auf die Abfrage", len(gestartet) == 1 and not geholt)
+    for coro in gestartet:
+        await coro
+    del plugin.run_async
     check("langer Druck: sofort aktualisieren", geholt == [1])
     check("… ohne das Fenster zu wechseln", plugin._view("provider", s, ctx).window.kind == "session")
 
@@ -761,6 +820,13 @@ async def pruefe_plugin():
     await plugin.on_key_down("overview", s, ctx)
     kinder = [p for p in profile.children(root.id) if ub.is_overview_page(p)]
     check("zweiter Druck legt keine zweite Seite an", len(kinder) == 1 and kinder[0].id == seite.id)
+    vorher, quelle = {k: dict(p.keys) for k, p in profile.pages.items()}, poller.snapshot
+    poller.snapshot = md.Snapshot(providers=[quelle.provider("claude")], generated_at=md.utcnow(),
+                                  source="claude")
+    await plugin.on_key_down("overview", s, ctx)
+    poller.snapshot = quelle
+    check("nur Claude bekannt: die Übersicht bleibt, wie sie ist",
+          {k: dict(p.keys) for k, p in profile.pages.items()} == vorher)
     check("umgestaltete Taste bleibt dieselbe", kinder[0].keys[1] is gemerkt
           and gemerkt.appearance.label_color == "#ff00ff")
 

@@ -433,6 +433,19 @@ def pruefe_start():
         check("fehlendes Programm wird gemeldet", exc.schluessel == "fehler.start")
 
 
+    print("\n== Eigene systemd-Einheit ==")
+    from unittest.mock import patch
+    laufzeit = pathlib.Path(tempfile.mkdtemp())
+    with patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(laufzeit)}), \
+            patch.object(sd.shutil, "which", lambda name: f"/usr/bin/{name}"):
+        check("ohne systemd-Sitzung bleibt der Befehl", sd.losgeloest(["steam", url]) == ["steam", url])
+        (laufzeit / "systemd").mkdir()
+        (laufzeit / "systemd" / "private").touch()
+        check("mit ihr läuft er außerhalb des Dienstes",
+              sd.losgeloest(["steam", url])[:3] == ["/usr/bin/systemd-run", "--user", "--scope"]
+              and sd.losgeloest(["steam", url])[-2:] == ["steam", url])
+
+
 def mache_plugin(steam_dir="", which=None):
     manifest = Manifest.model_validate(json.loads((PLUGIN_DIR / "manifest.json").read_text()))
     config = default_config()
@@ -730,7 +743,7 @@ def pruefe_texte():
     manifest_text = (PLUGIN_DIR / "manifest.json").read_text()
     check("kein Gedankenstrich", not any("—" in v for v in alles) and "—" not in manifest_text)
     manifest = json.loads(manifest_text)
-    check("eine erste Fassung hat keinen Changelog", "changelog" not in manifest)
+    check("der Changelog ist zweisprachig", set(manifest.get("changelog", {})) == {"de", "en"})
     check("summary in beiden Sprachen", set(manifest["summary"]) == {"de", "en"})
 
 

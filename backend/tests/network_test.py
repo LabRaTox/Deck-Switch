@@ -274,6 +274,9 @@ def pruefe_pihole():
         check(f"{roh!r} → {basis}", pihmod.adresse_lesen(roh) == basis, pihmod.adresse_lesen(roh))
     check("ftp:// wird abgewiesen", wirft(pihmod.adresse_lesen, "ftp://pi.hole") is not None)
 
+    check("ein kaputter Port wird gemeldet",
+          wirft(pihmod.PiHole("http://127.0.0.1:80a", "x").abrufen) is not None)
+
     print("\n== Pi-hole 6 ==")
     server = PiHole6()
     ph = pihmod.PiHole("http://pi.hole", "geheim", oeffne=server)
@@ -474,6 +477,11 @@ async def pruefe_plugin() -> None:
         check("Zustand pause", plugin.get_state("pihole_blocking", blk.settings, blk) == "pause")
         await plugin.on_key_down("pihole_blocking", blk.settings, blk)
         check("zweiter Druck schaltet wieder an", server.blocking == "enabled")
+
+        plugin._abfragen["pihole"].wert.abgerufen -= 60
+        server.blocking = "disabled"
+        await plugin.on_key_down("pihole_blocking", blk.settings, blk)
+        check("ein alter Stand wird vor dem Schalten aufgefrischt", server.blocking == "enabled")
 
         print("-- Dial --")
         dial = ctx_for("pihole_blocking", {"pause": 300}, index=2, input_type="dial")

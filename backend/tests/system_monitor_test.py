@@ -138,8 +138,13 @@ def test_sensors():
     cpu = s.read("cpu")
     check("CPU usage, guest time not counted twice", close(cpu.value, 25), cpu.value)
     check("CPU brings its temperature", cpu.extra == {"temp": 55.0})
+    dev = pc.proc / "net/dev"
+    dev.write_text(dev.read_text() + "   br0: 999999 0 0 0 0 0 0 0 999999 0 0 0 0 0 0 0\n")
+    (pc.sys / "class/net/br0/lower_eth0").mkdir(parents=True)
     net = s.read("net:")
     check("network per second, without lo and veth", close(net.value, 2e6) and close(net.extra["up"], 5e5))
+    check("a bridge can still be chosen",
+          "br0" in s.interfaces() and s.read("net:br0").reason == "starting")
     io = s.read("io:")
     check("disk activity and speed", close(io.value, 25) and close(io.extra["read"], 1_024_000)
           and close(io.extra["write"], 512_000), str(io))

@@ -202,9 +202,123 @@ async def abbau_waehrend_anmeldung():
         dcmod.DiscordIpc = echt
 
 
+class Laufzeit:
+    _loop = None
+    def request_redraw(self, ctx=None): pass
+    def notify(self, *a, **k): pass
+    def publish_plugin_status(self, *a): pass
+
+
+async def stoerungen():
+    print("\n== Störungen beenden das Plugin nicht ==")
+    config.plugin_settings["discord"] = {"client_id": "123", "client_secret": "geheim"}
+    dienste = Services(audio=None, icons=None, render=None, runtime=Laufzeit(),
+                       config=config, plugin_dir=PLUGIN_DIR)
+
+    class Schreiber:
+        geschlossen = False
+        fehler = None
+        def write(self, daten): pass
+        async def drain(self):
+            if self.fehler: raise self.fehler
+        def close(self): self.geschlossen = True
+        async def wait_closed(self): pass
+
+    def verbunden():
+        plugin = dcmod.DiscordPlugin(manifest, dienste)
+        ipc = ipcmod.DiscordIpc("123")
+        ipc.writer, ipc.connected = Schreiber(), True
+        plugin.ipc, plugin.authenticated = ipc, True
+        return plugin, ipc, ipc.writer
+
+    async def antworte(ipc, **antwort):
+        while not ipc._pending: await asyncio.sleep(0)
+        ipc._dispatch({"nonce": next(iter(ipc._pending)), **antwort})
+
+    plugin, ipc, schreiber = verbunden()
+    await asyncio.gather(
+        plugin._command("SELECT_VOICE_CHANNEL", {}),
+        antworte(ipc, evt="ERROR", data={"message": "Invalid permissions"}))
+    check("ein abgelehnter Befehl trennt nicht",
+          plugin.authenticated and plugin.ipc is ipc and not schreiber.geschlossen)
+
+    plugin, ipc, schreiber = verbunden()
+    schreiber.fehler = ConnectionResetError()
+    await plugin._command("SELECT_VOICE_CHANNEL", {})
+    check("eine tote Verbindung wird geschlossen",
+          not plugin.authenticated and schreiber.geschlossen)
+
+    plugin = dcmod.DiscordPlugin(manifest, dienste)
+    versuche = []
+    async def wirft(**k):
+        versuche.append(1)
+        raise ConnectionResetError()
+    plugin._connect = wirft
+    takt, dcmod.RECONNECT_INTERVAL_S = dcmod.RECONNECT_INTERVAL_S, 0.01
+    await plugin.setup()
+    await asyncio.sleep(0.1)
+    check("die Verbindungsschleife überlebt einen Fehler", len(versuche) > 1, str(len(versuche)))
+    await plugin.teardown()
+
+    async def scheitert(**k): return False
+    plugin._connect = scheitert
+    await plugin.connect_interactive()
+    check("nach einem gescheiterten Verbinden läuft die Schleife weiter",
+          plugin._task is not None and not plugin._task.done())
+    await plugin.teardown()
+    dcmod.RECONNECT_INTERVAL_S = takt
+
+    aufrufe = []
+    def abgelehnt(*a):
+        aufrufe.append(1)
+        raise ipcmod.DiscordIpcError("invalid_grant")
+    dcmod.refresh_token = abgelehnt
+    lege_ab(access_token="a", refresh_token="r", expires_at=time.time() + 60)
+    plugin = dcmod.DiscordPlugin(manifest, dienste)
+    for _ in range(5): await plugin._fresh_token("123")
+    check("eine abgelehnte Erneuerung wird nicht sofort wiederholt", len(aufrufe) == 1,
+          f"{len(aufrufe)} Aufrufe")
+
+    import urllib.request
+    def haengt(*a, **k): raise TimeoutError("read timed out")
+    echt, urllib.request.urlopen = urllib.request.urlopen, haengt
+    try:
+        ipcmod.refresh_token("123", "geheim", "r")
+        check("ein Zeitlimit beim Lesen wird zum Discord-Fehler", False)
+    except Exception as exc:
+        check("ein Zeitlimit beim Lesen wird zum Discord-Fehler",
+              isinstance(exc, ipcmod.DiscordIpcError), repr(exc))
+    finally:
+        urllib.request.urlopen = echt
+
+
+async def speichern_beim_verbinden():
+    print("\n== Verbinden speichert ==")
+    gespeichert = []
+    laufzeit = Laufzeit()
+    laufzeit.save_config = lambda: gespeichert.append(dict(plugin.plugin_config))
+    plugin = dcmod.DiscordPlugin(manifest, Services(
+        audio=None, icons=None, render=None, runtime=laufzeit, config=config, plugin_dir=PLUGIN_DIR))
+    gesehen = []
+
+    async def verbinde():
+        gesehen.append(plugin.plugin_config.get("client_id"))
+        return {"connected": False, "error": None, "user": None}
+    plugin.connect_interactive = verbinde
+    plugin.plugin_config.update({"client_id": "alt", "client_secret": "s"})
+    antwort = await plugin.gui_command("connect", {"config": {"client_id": "neu"}})
+    check("Verbinden speichert erst die Formularwerte", gesehen == ["neu"] and len(gespeichert) == 1
+          and gespeichert[0].get("client_secret") == "s" and antwort["saved"] is True, f"{gesehen} {antwort}")
+    antwort = await plugin.gui_command("connect", {})
+    check("ohne Formularwerte gilt das Gespeicherte", gesehen[-1] == "neu"
+          and len(gespeichert) == 1 and antwort["saved"] is False, str(antwort))
+
+
 asyncio.run(main())
 asyncio.run(verbindung_abbauen())
 asyncio.run(abbau_waehrend_anmeldung())
+asyncio.run(stoerungen())
+asyncio.run(speichern_beim_verbinden())
 print()
 if FAILS:
     print(f"FEHLGESCHLAGEN ({len(FAILS)}): " + ", ".join(FAILS)); sys.exit(1)

@@ -102,7 +102,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802 — Name gibt die Bibliothek vor
         eintrag = self._merke("GET")
-        self._antworte(ANTWORTEN.get(eintrag["pfad"], {"data": []}))
+        self._antworte(ANTWORTEN.get(eintrag["pfad"], {"data": []}),
+                       FEHLERCODE.get(eintrag["pfad"], 200))
 
     def do_POST(self):  # noqa: N802
         eintrag = self._merke("POST")
@@ -148,6 +149,9 @@ class FakeRuntime:
         pass
 
     def notify(self, *a, **k):
+        pass
+
+    def publish_plugin_status(self, *a):
         pass
 
 
@@ -260,6 +264,22 @@ async def main() -> int:
               plugin.api.anmeldung.refresh_token == "erneuern-2",
               plugin.api.anmeldung.refresh_token)
 
+        # Scheitert die Anfrage nach dem Konto, ist das alte Refresh-Token
+        # trotzdem schon verbraucht.
+        ANTWORTEN["/token"] = {
+            "access_token": "zugriff-3", "refresh_token": "erneuern-3",
+            "expires_in": 14000,
+        }
+        FEHLERCODE["/users"] = 500
+        try:
+            plugin.api.erneuere()
+        except twitchmod.TwitchError:
+            pass
+        FEHLERCODE.clear()
+        auf_platte = json.loads(twitchmod.TOKEN_DATEI.read_text())
+        check("auch wenn die Anfrage danach scheitert",
+              auf_platte["refresh_token"] == "erneuern-3", auf_platte["refresh_token"])
+
         print("\n== Was jede Aktion wirklich schickt ==")
         ANTWORTEN["/search/categories"] = {"data": [{"id": "509658", "name": "Just Chatting"}]}
         ANTWORTEN["/streams"] = {"data": []}
@@ -349,6 +369,53 @@ async def main() -> int:
               anfrage["rumpf"] == {"slow_mode": True, "slow_mode_wait_time": 45},
               json.dumps(anfrage["rumpf"]))
 
+        ANTWORTEN["/chat/settings"] = {"data": [{"emote_mode": False}]}
+        plugin.api.vergiss()
+        plugin.api.chat_einstellungen()
+        ANTWORTEN["/chat/settings"] = {"data": [{"emote_mode": True}]}
+        PROTOKOLL.clear()
+        ctx = ctx_for("chat_mode", {"mode": "emote"})
+        await plugin.on_key_down("chat_mode", ctx.settings, ctx)
+        anfrage = letzte("PATCH", "/chat/settings")
+        check("was ein Moderator inzwischen umgestellt hat, zählt",
+              anfrage["rumpf"]["emote_mode"] is False, json.dumps(anfrage["rumpf"]))
+
+        print("\n== Eine zurückgehaltene Nachricht ist ein Fehler ==")
+        ANTWORTEN["/chat/messages"] = {"data": [{
+            "message_id": "", "is_sent": False,
+            "drop_reason": {"code": "msg_duplicate", "message": "Your message is identical"}}]}
+        meldungen = []
+        echt, plugin.notify_error = plugin.notify_error, meldungen.append
+        ctx = ctx_for("chat", {"message": "Hallo Welt"})
+        await plugin.on_key_down("chat", ctx.settings, ctx)
+        check("der Grund von Twitch steht dabei",
+              any("identical" in m for m in meldungen), str(meldungen))
+        del ANTWORTEN["/chat/messages"]
+
+        print("\n== Ein Abruf, der scheitert, nimmt die anderen nicht mit ==")
+        meldungen.clear()
+        plugin._letzter_fehler = ""
+        FEHLERCODE.update({"/polls": 403, "/predictions": 403})
+        ANTWORTEN["/channels/followers"] = {"total": 4321, "data": []}
+        plugin.api.vergiss()
+        await plugin._hole_stand()
+        check("ohne Umfragen kommen die Follower trotzdem an",
+              plugin.follower == 4321, str(plugin.follower))
+        check("und fehlende Umfragen sind keine Fehlermeldung", not meldungen, str(meldungen))
+        FEHLERCODE.clear()
+        plugin.notify_error = echt
+
+        print("\n== Der Tick wartet nicht auf Twitch ==")
+        gestartet = []
+        echt_async, plugin.run_async = plugin.run_async, lambda coro: (
+            gestartet.append(1), coro.close())
+        plugin.stand_geholt = -1000.0
+        PROTOKOLL.clear()
+        await plugin.on_tick("status", {}, ctx_for("status", {}))
+        check("aufgefrischt wird im Hintergrund",
+              gestartet == [1] and not PROTOKOLL, f"{gestartet} {len(PROTOKOLL)}")
+        plugin.run_async = echt_async
+
         print("\n== Umfrage und Vorhersage kennen ihren Zustand ==")
         plugin.umfrage = None
         PROTOKOLL.clear()
@@ -435,6 +502,21 @@ async def main() -> int:
         check("live zeichnet auch", bild.size == (120, 120))
         check("und der Zustand ist live",
               plugin.get_state("status", {}, ctx_for("status", {})) == "live")
+
+        print("\n== Eine verworfene Anmeldung steht auf der Karte ==")
+        ANTWORTEN["/token"] = {"status": 400, "message": "Invalid refresh token"}
+        FEHLERCODE["/token"] = 400
+        plugin.api.anmeldung.laeuft_ab = 1.0
+        plugin.api.vergiss()
+        await plugin._hole_stand()
+        stand = plugin.get_status()
+        check("die Karte sagt, dass neu verbunden werden muss",
+              not stand["connected"] and "neu verbinden" in stand["detail"], str(stand))
+        PROTOKOLL.clear()
+        await plugin._hole_stand()
+        check("und es wird nicht weiter gefragt", not PROTOKOLL,
+              json.dumps([e["pfad"] for e in PROTOKOLL]))
+        FEHLERCODE.clear()
 
         print("\n== Ohne Anmeldung passiert nichts Schlimmes ==")
         await plugin.gui_command("abmelden", {})

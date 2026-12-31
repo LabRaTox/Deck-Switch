@@ -378,7 +378,15 @@ async def pruefe_licht():
     geraet.aktiv = 1
     geraet.leds = [(0, 0, 0)] * 4
     await plugin.on_key_down("power", ctx.settings, ctx)
-    check("Ohne gemerkten Stand: Hinweis", "kurz" in ctx.scratch)
+    await asyncio.sleep(0.05)
+    check("Ohne gemerkten Stand: Weiß", geraet.leds == [(255, 255, 255)] * 4, str(geraet.leds[0]))
+    rot = kontext(dienste, "color", {"target": "all", "color": "#ff0000"})
+    await plugin.on_key_down("color", rot.settings, rot)
+    geraet.leds = [(0, 0, 0)] * 4
+    await plugin.on_key_down("power", ctx.settings, ctx)
+    await asyncio.sleep(0.05)
+    check("Oder die zuletzt gesetzte Farbe", geraet.leds == [(255, 0, 0)] * 4, str(geraet.leds[0]))
+    geraet.leds = [(0, 0, 0)] * 4
 
     ctx = kontext(dienste, "power", {"target": "all", "restore_profile": "Abend"})
     await plugin.on_key_down("power", ctx.settings, ctx)
@@ -386,6 +394,81 @@ async def pruefe_licht():
     check("Mit Profil: wird geladen", server.geladen == ["Abend"], str(server.geladen))
     await plugin.teardown()
     server.beenden()
+
+
+async def pruefe_unfaerbbare():
+    print("Geräte ohne einstellbare Farbe")
+    geraet = Simuliert("Lüfter", [DIRECT])
+    ohne_leds = Simuliert("Hub", [DIRECT], leds=0)
+    nur_effekt = Simuliert("Fest", [EFFEKT])
+    aus = Simuliert("Aus", [("Off", 0, [], 0, 0), DIRECT])
+    server = Server([geraet, ohne_leds, nur_effekt, aus])
+    plugin, laufzeit, dienste = neues_plugin(server.port)
+    ctx = kontext(dienste, "power", {"target": "all", "restore_profile": ""})
+    await plugin.on_key_down("power", ctx.settings, ctx)
+    check("Sie halten „Alle“ nicht auf an", plugin.get_state("power", ctx.settings, ctx) == "aus")
+    await plugin.on_key_down("power", ctx.settings, ctx)
+    await asyncio.sleep(0.05)
+    check("Der gemerkte Stand kommt zurück", geraet.leds == [(9, 9, 9)] * 4, str(geraet.leds[0]))
+    check("Modus Off zählt als dunkel", sdk.Verbindung("127.0.0.1", server.port)
+          .geraete()[3].ist_dunkel())
+    ctx = kontext(dienste, "power", {"target": plugin._geraete[2].kennung})
+    await plugin.on_key_down("power", ctx.settings, ctx)
+    check("Allein gewählt gibt es eine Meldung", any("einfärben" in t for _, t in laufzeit.meldungen))
+    await plugin.teardown()
+    server.beenden()
+
+
+async def pruefe_bedienfehler():
+    print("Bedienfehler trennt nicht")
+    server = Server([Simuliert("Lüfter", [DIRECT])])
+    plugin, _, dienste = neues_plugin(server.port)
+    await plugin._abfrage()
+    ctx = kontext(dienste, "color", {"target": "weg|x|y", "color": "#ff0000"})
+    for _ in range(3):
+        await plugin.on_key_down("color", ctx.settings, ctx)
+    check("Status bleibt verbunden", plugin.get_status()["connected"], str(plugin.get_status()))
+    check("Die Geräteliste bleibt", len(plugin._geraete) == 1)
+    check("Kein Backoff", plugin._fehlschlaege == 0)
+    await plugin.on_dial_rotate("color", ctx.settings, 1, ctx)
+    await warte_pumpe(plugin)
+    check("Auch am Dial nicht", not plugin._fehler, plugin._fehler)
+    await plugin.teardown()
+    server.beenden()
+
+
+def pruefe_kennung():
+    print("Kennung nach einem Neustart")
+    def geraet(name, serie, ort):
+        return sdk.Geraet(0, name, "H", serie, ort, 0)
+    ram = [geraet("RAM", "", f"I2C: /dev/i2c-7, address 0x{n}") for n in (19, 20)]
+    check("Andere Busnummer, gleiche Adresse",
+          sdk.finde_geraete(ram, "RAM||I2C: /dev/i2c-5, address 0x20") == [ram[1]])
+    maus = [geraet("Maus", "S1", "HID: /dev/hidraw4"), geraet("Maus", "S2", "HID: /dev/hidraw5")]
+    check("Die Seriennummer entscheidet",
+          sdk.finde_geraete(maus, "Maus|S2|HID: /dev/hidraw1") == [maus[1]])
+    check("Mehrdeutig heißt nicht gefunden",
+          sdk.finde_geraete(ram, "RAM||HID: anders") == [])
+    check("Fremdes wird nicht gefunden", sdk.finde_geraete(maus, "Tastatur||x") == [])
+
+
+async def pruefe_haenger():
+    print("Server antwortet nicht")
+    lauscher = socket.create_server(("127.0.0.1", 0))
+    plugin, _, _ = neues_plugin(lauscher.getsockname()[1])
+    aufgabe = asyncio.create_task(plugin._abfrage())
+    await asyncio.sleep(0.2)
+    beginn = time.monotonic()
+    plugin.services.config.plugin_settings["openrgb"]["port"] = 1
+    plugin._uebernimm_konfiguration()
+    dauer = time.monotonic() - beginn
+    check("Neue Adresse hält die Schleife nicht an", dauer < 0.5, f"{dauer:.2f} s")
+    await asyncio.wait_for(aufgabe, 2)
+    check("Der alte Fehler gilt nicht für die neue", not plugin._fehler, plugin._fehler)
+    beginn = time.monotonic()
+    await plugin.teardown()
+    check("Beenden geht sofort", time.monotonic() - beginn < 0.5)
+    lauscher.close()
 
 
 async def pruefe_profil_und_listen():
@@ -430,8 +513,18 @@ async def pruefe_ausfall():
     await plugin._abfrage()
     fehler = [m for m in laufzeit.meldungen if m[0] == "error"]
     check("Dieselbe Meldung nur einmal", len(fehler) == 1, str(fehler))
-    check("Backoff wächst", plugin._naechste - time.monotonic() > 40,
+    check("Backoff wächst", plugin._naechste - time.monotonic() > 15,
           str(plugin._naechste - time.monotonic()))
+    for _ in range(4):
+        await plugin._abfrage()
+    check("Aber höchstens bis 30 s", plugin._naechste - time.monotonic() <= 30)
+    plugin._naechste = 0.0
+    plugin._gesehen = 0.0
+    plugin.get_status()
+    aufgabe = plugin._runde()
+    check("Auch die Plugin-Liste löst eine Abfrage aus", aufgabe is not None)
+    if aufgabe is not None:
+        await aufgabe
     plugin._gesehen = time.monotonic()
     check("Im Backoff keine Abfrage", plugin._runde() is None)
 
@@ -446,6 +539,12 @@ async def pruefe_ausfall():
     server = Server([Simuliert("Lüfter", [DIRECT])], port=port)
     await plugin._abfrage()
     check("Toter Socket wird still ersetzt", plugin.get_status()["connected"])
+    server.beenden()
+    server = Server([Simuliert("Lüfter", [DIRECT])], port=port)
+    profil = kontext(dienste, "profile", {"profile": "Abend"})
+    await plugin.on_key_down("profile", profil.settings, profil)
+    await asyncio.sleep(0.05)
+    check("Auch das Profil kommt dann an", server.geladen == ["Abend"], str(server.geladen))
     await plugin.teardown()
     server.beenden()
 
@@ -472,7 +571,7 @@ async def pruefe_sparsam():
 def pruefe_manifest():
     print("Manifest und Texte")
     manifest = json.loads((PLUGIN_DIR / "manifest.json").read_text(encoding="utf-8"))
-    check("Erste Fassung ohne changelog", "changelog" not in manifest)
+    check("Changelog in beiden Sprachen", set(manifest.get("changelog", {})) == {"de", "en"})
     check("Keine Abhängigkeiten", "dependencies" not in manifest)
     check("Gültiges Manifest", Manifest.model_validate(manifest).id == "openrgb")
     de = json.loads((PLUGIN_DIR / "locales/de.json").read_text(encoding="utf-8"))
@@ -486,6 +585,9 @@ async def alles():
     await pruefe_farbe()
     await pruefe_dial()
     await pruefe_licht()
+    await pruefe_unfaerbbare()
+    await pruefe_bedienfehler()
+    await pruefe_haenger()
     await pruefe_profil_und_listen()
     await pruefe_ausfall()
     await pruefe_sparsam()
@@ -494,6 +596,7 @@ async def alles():
 pruefe_echte_antwort()
 pruefe_kaputte_antwort()
 pruefe_version()
+pruefe_kennung()
 asyncio.run(alles())
 pruefe_manifest()
 

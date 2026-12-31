@@ -28,6 +28,7 @@ import asyncio
 import json
 import pathlib
 import socket
+import time
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -210,6 +211,9 @@ class FakeRuntime:
         pass
 
     def notify(self, *a, **k):
+        pass
+
+    def publish_plugin_status(self, plugin_id):
         pass
 
 
@@ -423,6 +427,7 @@ async def main() -> int:
         PROTOKOLL.clear()
         ctx = ctx_for("brightness", {"device": SCHREIBTISCH, "step": 5}, input_type="dial")
         await plugin.on_dial_rotate("brightness", ctx.settings, 1, ctx)
+        await asyncio.gather(*plugin._nebenher)
         gesetzt = letzte("/device/control")["rumpf"]["payload"]["capability"]["value"]
         check("eine Raste weiter bleibt im erlaubten Bereich",
               1 <= gesetzt <= 100, str(gesetzt))
@@ -432,12 +437,62 @@ async def main() -> int:
         ctx = ctx_for("temperature", {"device": SCHREIBTISCH, "kelvin": 4000},
                       input_type="dial")
         await plugin.on_dial_rotate("temperature", ctx.settings, 1, ctx)
+        await asyncio.gather(*plugin._nebenher)
         gesetzt = letzte("/device/control")["rumpf"]["payload"]["capability"]["value"]
         check("die Temperatur startet bei der Einstellung statt bei null",
               gesetzt == 4100, str(gesetzt))
         ZUSTAND["brightness"] = 40
         ZUSTAND["colorTemperatureK"] = 3000
         plugin.api.vergiss()
+
+        print("\n== Schnelles Drehen ==")
+        PROTOKOLL.clear()
+        ctx = ctx_for("brightness", {"device": SCHREIBTISCH, "step": 5}, input_type="dial")
+        for _ in range(10):
+            await plugin.on_dial_rotate("brightness", ctx.settings, 1, ctx)
+        check("die Kachel zeigt den Wert sofort", plugin._stand(ctx.settings)[1].helligkeit == 90,
+              str(plugin._stand(ctx.settings)[1].helligkeit))
+        await asyncio.gather(*plugin._nebenher)
+        check("zehn Rasten sind ein Befehl", zaehle("/device/control") == 1,
+              str(zaehle("/device/control")))
+        check("mit dem letzten Wert",
+              letzte("/device/control")["rumpf"]["payload"]["capability"]["value"] == 90)
+
+        print("\n== Govee meldet verspätet ==")
+        geraet = plugin.api.geraet(SCHREIBTISCH)
+        vorher = zaehle("/device/state")
+        check("kurz nach dem Befehl gilt der gesetzte Wert",
+              plugin.api.zustand(geraet, erneut=True).helligkeit == 90
+              and zaehle("/device/state") == vorher)
+        plugin.api._befohlen[geraet.schluessel] -= apimod.NACHLAUF_S
+        check("danach wieder, was Govee meldet",
+              plugin.api.zustand(geraet, erneut=True).helligkeit == 40)
+        abfragen = plugin.api._neuer_zustand
+
+        def waehrenddessen(g):
+            stand = abfragen(g)
+            plugin.api.merke(g, helligkeit=77)
+            return stand
+
+        plugin.api._neuer_zustand = waehrenddessen
+        plugin.api._befohlen.clear()
+        check("ein Befehl während der Abfrage gewinnt",
+              plugin.api.zustand(geraet, erneut=True).helligkeit == 77)
+        plugin.api._neuer_zustand = abfragen
+
+        print("\n== Neuer Schlüssel ==")
+        services.runtime._loop = asyncio.get_running_loop()
+        plugin._liste_fehler, plugin._liste_versucht = "abgelehnt", time.monotonic()
+        config.plugin_settings["govee"] = {"api_key": "pruef-schluessel", "api": "neu"}
+        plugin.on_plugin_config_changed({})
+        plugin.get_status()
+        for _ in range(100):
+            if plugin.api.bekannte_geraete():
+                break
+            await asyncio.sleep(0.02)
+        check("der alte Fehler ist weg", plugin.get_status()["connected"],
+              str(plugin.get_status()))
+        config.plugin_settings.pop("govee")
 
         print("\n== Wenn die neue Schnittstelle das Gerät nicht kennt ==")
         # Govee weist manche Geräte über die neue Schnittstelle als „offline"

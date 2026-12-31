@@ -431,6 +431,10 @@ def test_plugin():
     p.on_key_down("folder", {}, ctx)
     check("shortly after, it only waits", look("folder", ctx)["label"] == "Verbindet …" and look("folder", ctx)["count"] == 0)
     p._alone_since -= 60
+    known, p._alone_since = p._alone_since, None
+    p.on_key_down("folder", {}, ctx)
+    check("started by hand, it gets time to connect as well", not (downloads / bridge.FILE_NAME).exists())
+    p._alone_since = known
     p.on_key_down("folder", {}, ctx)
     check("later it offers the connector again", (downloads / bridge.FILE_NAME).is_file())
     running[0] = False
