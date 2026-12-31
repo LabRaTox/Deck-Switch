@@ -238,6 +238,8 @@ export interface AppSettings {
   language: "de" | "en";
   host: string;
   port: number;
+  /** Unter diesem Port sind Netz-Decks erreichbar. */
+  network_port: number;
   /** Selbsttätig nach neuen Fassungen der Anwendung suchen. */
   update_check: boolean;
   plugin_order: string[];

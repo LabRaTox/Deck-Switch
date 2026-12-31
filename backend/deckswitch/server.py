@@ -101,6 +101,12 @@ class AppSettingsUpdate(BaseModel):
     update_check: bool | None = None
 
 
+class NetworkPort(BaseModel):
+    """Der Port für alle Netz-Decks. Unter 1024 braucht er Systemrechte."""
+
+    port: int = Field(ge=1024, le=65535)
+
+
 class VirtualDeckCreate(BaseModel):
     """Ein neues Overlay-Deck. Raster frei wählbar — es hängt an keiner Hardware."""
 
@@ -408,6 +414,17 @@ def create_app(
         return {"has_password": gesetzt, "urls": runtime.netz.urls(key)}
 
     @app.post("/api/decks/{key}/overlay")
+    @app.put("/api/network/port")
+    async def set_network_port(payload: NetworkPort) -> dict[str, Any]:
+        """Ändert den Port, unter dem Netz-Decks erreichbar sind."""
+        try:
+            await runtime.netz.set_port(payload.port)
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        runtime.bus.publish(ev.EVT_DECKS_CHANGED, decks=runtime.decks_payload())
+        runtime.bus.publish(ev.EVT_CONFIG_CHANGED, reason="app_settings")
+        return {"port": payload.port, "running": runtime.netz.running}
+
     async def deck_overlay(key: str, payload: OverlayToggle) -> dict[str, Any]:
         """Zeigt das Overlay, versteckt es oder schaltet um."""
         deck = runtime.decks.get(key)

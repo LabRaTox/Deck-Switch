@@ -10,6 +10,8 @@
 - The page of an installed plugin has a button to uninstall it, below the
   ratings
 - 678 new Tabler icons, 75 redrawn (Tabler 3.65)
+- The port for network decks is in the settings under *Decks*. If another program
+  uses it, the editor says so
 
 ### Changed
 

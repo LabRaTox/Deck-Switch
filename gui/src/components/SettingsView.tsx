@@ -505,6 +505,7 @@ function DecksCard() {
   const forgetDeck = useStore((s) => s.forgetDeck);
   const createVirtual = useStore((s) => s.createVirtualDeck);
   const createNetwork = useStore((s) => s.createNetworkDeck);
+  const netzPort = useStore((s) => s.config?.app.network_port);
 
   return (
     <section className="settings-card">
@@ -604,7 +605,67 @@ function DecksCard() {
       </div>
       <small className="help">{overlaySperre || t("decks.addVirtualHint")}</small>
       <small className="help">{t("decks.addNetworkHint")}</small>
+
+      {netzPort !== undefined && <NetworkPortField key={netzPort} port={netzPort} />}
     </section>
+  );
+}
+
+/** Port der Netz-Decks. Gilt erst mit dem Knopf, sonst wechselte er bei jeder Ziffer. */
+function NetworkPortField({ port }: { port: number }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(String(port));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const apply = async () => {
+    const value = Number(text);
+    if (!Number.isInteger(value) || value < 1024 || value > 65535) {
+      setError(t("decks.networkPortRange"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      // Den neuen Stand meldet das Backend mit der Konfiguration zurück.
+      await api.setNetworkPort(value);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="field"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void apply();
+      }}
+    >
+      <label htmlFor="network-port">{t("decks.networkPort")}</label>
+      <div className="field-row field-row-action">
+        <input
+          id="network-port"
+          type="text"
+          inputMode="numeric"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value.trim());
+            setError("");
+          }}
+        />
+        <button type="submit" className="btn" disabled={busy || text === String(port)}>
+          {t("decks.networkPortApply")}
+        </button>
+      </div>
+      {error ? (
+        <small className="help error-text">{error}</small>
+      ) : (
+        <small className="help">{t("decks.networkPortHint")}</small>
+      )}
+    </form>
   );
 }
 

@@ -245,6 +245,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  /** Der Port gilt für alle Netz-Decks. */
+  setNetworkPort: (port: number) =>
+    request<{ port: number; running: boolean }>("/api/network/port", {
+      method: "PUT",
+      body: JSON.stringify({ port }),
+    }),
+
   /** Legt ein Netz-Deck an — bedient wird es im Browser eines anderen Rechners. */
   createNetworkDeck: (payload: {
     name: string;

@@ -442,7 +442,11 @@ function NetzZugang({ deck }: { deck: DeckInfo }) {
         </>
       ) : (
         <small className="help">
-          {deck.has_password ? t("decks.networkOff") : t("decks.networkNoPassword")}
+          {!deck.has_password
+            ? t("decks.networkNoPassword")
+            : deck.network_enabled && !deck.network_running
+              ? t("decks.networkPortBusy", { port: deck.network_port })
+              : t("decks.networkOff")}
         </small>
       )}
     </>

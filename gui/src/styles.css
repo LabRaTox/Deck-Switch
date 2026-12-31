@@ -1441,6 +1441,10 @@ input[type="checkbox"] {
   gap: 10px;
 }
 
+.field-row-action {
+  grid-template-columns: 1fr auto;
+}
+
 .settings-form {
   display: flex;
   flex-direction: column;

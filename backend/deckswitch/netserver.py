@@ -414,6 +414,17 @@ class NetzService:
         if gebraucht and not self.running:
             await self.start(port)
 
+    async def set_port(self, port: int) -> None:
+        """Wechselt den Port. Ist er belegt, bleibt alles beim Alten."""
+        if not self.running or port != self.bound_port:
+            try:
+                _belege(port).close()
+            except OSError as exc:
+                raise RuntimeError(texte.t("netserver.port_belegt", port=port)) from exc
+        self.runtime.config.app.network_port = port
+        self.runtime.save_config()
+        await self.sync()
+
     async def start(self, port: int) -> None:
         if self.running:
             return
@@ -421,16 +432,9 @@ class NetzService:
         # dort das Binden, ruft uvicorn ``sys.exit`` auf, und ein
         # ``SystemExit`` aus einem Task beendet den ganzen Event-Loop samt
         # Gerätesteuerung. Hier bleibt es ein gewöhnlicher Fehler.
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            # Hier ist ``0.0.0.0`` beabsichtigt: Genau diese Anwendung soll
-            # aus dem Netz erreichbar sein. Der Server mit der vollen API
-            # bleibt davon unberührt auf 127.0.0.1.
-            sock.bind(("0.0.0.0", port))  # noqa: S104
-            sock.setblocking(False)
+            sock = _belege(port)
         except (OSError, OverflowError) as exc:
-            sock.close()
             log.error("Netz-Server auf Port %s ließ sich nicht starten: %s", port, exc)
             return
 
@@ -498,6 +502,26 @@ class NetzService:
 
 # ---------------------------------------------------------------------------
 # Hilfen
+
+
+def _belege(port: int) -> socket.socket:
+    """Belegt den Port für das Netz und gibt den Socket zurück."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Hier ist ``0.0.0.0`` beabsichtigt: Genau diese Anwendung soll aus
+        # dem Netz erreichbar sein. Der Server mit der vollen API bleibt
+        # davon unberührt auf 127.0.0.1.
+        sock.bind(("0.0.0.0", port))  # noqa: S104
+        # Erst beim Lauschen fällt auf, wenn ein anderes Programm mit
+        # derselben Option gebunden hat.
+        sock.listen(128)
+        sock.setblocking(False)
+    except BaseException:
+        sock.close()
+        raise
+    return sock
+
 
 _PLATZHALTER = re.compile(r"\{\{([TJ]):([a-z_.]+)\}\}")
 
