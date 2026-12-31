@@ -17,7 +17,9 @@ are on a page of their own: [Setting up Discord](discord-setup.md).
 Channel keys show the logo of the server the channel belongs to. You switch
 that off per key with *Server logo as icon*, and an icon you chose yourself
 always wins. The logos live in
-`~/.local/share/deckswitch/cache/discord-guilds/`.
+`~/.local/share/deckswitch/cache/discord-guilds/`. Next to them, for *Volume per
+person*, the plugin keeps the profile pictures (`discord-avatars/`) and the
+names of the last 100 people (`discord-people.json`) from your voice channels.
 
 ## OBS
 

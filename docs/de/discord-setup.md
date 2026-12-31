@@ -7,7 +7,8 @@
 Das Discord-Plugin steuert den **laufenden Discord-Client** über dessen
 lokale RPC-Schnittstelle. Also genau das, was man von einem Stream Deck
 erwartet: das eigene Mikrofon muten, sich selbst taub schalten, den Sprach-
-oder Textkanal wechseln.
+oder Textkanal wechseln, einzelne Leute im Sprachkanal lauter oder leiser
+stellen.
 
 Was **nicht** geht: Kamera und „Go Live" ein- und ausschalten. Discords
 RPC-Schnittstelle kennt dafür keine Kommandos. Das ist keine Lücke dieses
@@ -65,6 +66,20 @@ sie aus, und nach 7 Tagen musst du neu verbinden.
 
 Das Token liegt mit Absicht nicht in der `config.json`. Die lässt sich
 exportieren und weitergeben, und das Token soll dabei nicht mitwandern.
+
+## Lautstärke pro Person
+
+Die Aktion *Lautstärke pro Person* regelt, wie laut du jemanden im Sprachkanal
+hörst, von 0 bis 200 %. Die anderen merken davon nichts.
+
+| Einstellung *Person* | Drehen | Drücken | Antippen |
+|---|---|---|---|
+| Durchblättern | Lautstärke | nächste Person | stumm an/aus |
+| Platz 1 bis 8 | Lautstärke | stumm an/aus | |
+| eine bestimmte Person | Lautstärke | stumm an/aus | |
+
+Auf einer Taste legst du unter *Tastendruck* fest, was sie tut. Bestimmte
+Personen stehen zur Auswahl, sobald sie einmal mit dir in einem Kanal waren.
 
 ## Fehlersuche
 

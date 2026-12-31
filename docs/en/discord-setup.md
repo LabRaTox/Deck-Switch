@@ -6,7 +6,8 @@
 
 The Discord plugin controls the **running Discord client** through its local
 RPC interface. So exactly what you would expect from a Stream Deck: mute your
-own microphone, deafen yourself, switch voice or text channel.
+own microphone, deafen yourself, switch voice or text channel, turn single
+people in the voice channel up or down.
 
 What does **not** work: turning the camera and "Go Live" on and off. Discord's
 RPC interface has no commands for those. That is not a gap in this plugin but
@@ -61,6 +62,20 @@ needs the client secret. If the field is empty, the plugin skips it, and after
 
 The token deliberately does not live in `config.json`. That file can be
 exported and passed on, and the token should not travel with it.
+
+## Volume per person
+
+The action *Volume per person* sets how loud you hear someone in the voice
+channel, from 0 to 200%. The others do not notice.
+
+| Setting *Person* | Turn | Press | Tap |
+|---|---|---|---|
+| Browse | volume | next person | toggle mute |
+| Place 1 to 8 | volume | toggle mute | |
+| a certain person | volume | toggle mute | |
+
+On a key you choose what it does under *Key press*. Certain people are on
+offer once they have been in a channel with you.
 
 ## Troubleshooting
 

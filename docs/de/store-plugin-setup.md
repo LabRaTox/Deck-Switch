@@ -18,7 +18,9 @@ stehen auf einer eigenen Seite: [Discord einrichten](discord-setup.md).
 Kanaltasten zeigen das Logo des Servers, zu dem der Kanal gehört. Je Taste
 schaltest du das mit *Serverlogo als Icon* ab, und ein selbst gewähltes Icon
 hat immer Vorrang. Die Logos liegen unter
-`~/.local/share/deckswitch/cache/discord-guilds/`.
+`~/.local/share/deckswitch/cache/discord-guilds/`. Daneben speichert das Plugin
+für *Lautstärke pro Person* die Profilbilder (`discord-avatars/`) und die Namen
+der letzten 100 Leute (`discord-people.json`) aus deinen Sprachkanälen.
 
 ## OBS
 
