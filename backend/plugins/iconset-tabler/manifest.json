@@ -1,14 +1,14 @@
 {
   "id": "iconset-tabler",
   "name": "Tabler Icons",
-  "version": "3.46.0",
+  "version": "3.65.0",
   "type": "iconset",
   "category": "creative",
   "author": "Paweł Kuna",
   "license": "MIT",
   "description": {
-    "de": "Basis-Iconset: 5130 Outline-Icons, MIT-lizenziert.",
-    "en": "Base icon set: 5130 outline icons, MIT licensed."
+    "de": "Basis-Iconset: 5808 Outline-Icons, MIT-lizenziert.",
+    "en": "Base icon set: 5808 outline icons, MIT licensed."
   },
   "icons_dir": "icons",
   "icon": "icon.png"
