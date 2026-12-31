@@ -212,7 +212,7 @@ class Runtime:
                 texte.t("update.notify_title", version=version),
                 texte.t("update.notify_body"),
                 texte.t("update.notify_action"),
-                lambda: open_gui(self.update.url),
+                open_gui,
             ),
             "Update notification",
         )

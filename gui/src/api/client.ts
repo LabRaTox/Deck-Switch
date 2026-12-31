@@ -38,25 +38,17 @@ import type {
 } from "../types";
 import i18n from "../i18n";
 
-const DEFAULT_BASE = "http://127.0.0.1:8770";
-
-/** Ports, unter denen *nicht* das Backend, sondern der Vite-Dev-Server läuft. */
-const DEV_SERVER_PORTS = new Set(["5173", "5174", "4173"]);
-
-function resolveBase(): string {
-  const configured = import.meta.env.VITE_BACKEND_URL as string | undefined;
-  if (configured) return configured;
-
-  // Wird die GUI vom Backend selbst ausgeliefert, ist dessen Origin per
-  // Definition die richtige Adresse — auch wenn der Port abweicht.
-  if (typeof window !== "undefined" && window.location.protocol.startsWith("http")) {
-    const { port, origin } = window.location;
-    if (!DEV_SERVER_PORTS.has(port)) return origin;
+declare global {
+  interface Window {
+    /** Adresse aus der Konfiguration, gesetzt vom Fenster (src-tauri/src/backend.rs). */
+    DECKSWITCH_BACKEND?: string;
   }
-  return DEFAULT_BASE;
 }
 
-export const API_BASE: string = resolveBase();
+export const API_BASE: string =
+  (import.meta.env.VITE_BACKEND_URL as string | undefined) ||
+  window.DECKSWITCH_BACKEND ||
+  "http://127.0.0.1:8770";
 
 /**
  * Set der fest eingebauten Symbole — Ordner, Zurück, Menü und was die

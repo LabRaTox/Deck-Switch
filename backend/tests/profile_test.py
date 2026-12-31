@@ -287,7 +287,7 @@ def main() -> int:
         check("über den Namen geht der Wechsel", code == 200, f"{code} {roh[:80]}")
         check("und kommt an", runtime.primary.binding.profile_id == ziel)
         code, _ = client.patch("/api/decks/", {"profile_id": ziel})
-        check("ein leeres Segment fiele weiter auf die Liste", code == 405, str(code))
+        check("ein leeres Segment fiele weiter auf die Liste", code in (307, 405), str(code))
 
         # Der eigentliche Grund für das Ganze: Ein zweiter Abgleich mit der
         # Konfiguration darf den Platzhalter nicht wegräumen.

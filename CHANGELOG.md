@@ -11,6 +11,12 @@
   ratings
 - 678 new Tabler icons, 75 redrawn (Tabler 3.65)
 
+### Changed
+
+- The interface opens in its own window only. `http://127.0.0.1:8770` no longer
+  shows it in a browser. The network deck still works in the browser
+- The window uses the port from the configuration instead of always 8770
+
 ### Fixed
 
 - Downloads on a plugin's page count every version. The number was that of the

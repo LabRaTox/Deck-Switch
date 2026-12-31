@@ -286,23 +286,21 @@ log "backend dependencies ready"
 step "Application window"
 # Im Git-Checkout wird gebaut, wer daran arbeitet, will seinen eigenen Stand.
 if [ -d .git ] && command -v npm >/dev/null && command -v cargo >/dev/null; then
-    if [ -x "$BINARY" ] && [ "$BINARY" -nt gui/package.json ] && [ -d gui/dist ]; then
+    if [ -x "$BINARY" ] && [ "$BINARY" -nt gui/package.json ]; then
         log "already built"
     else
         log "building, the first time takes a few minutes"
         (cd gui && npm install --silent && npx tauri build --no-bundle) ||
-            note "the window failed to build, http://127.0.0.1:8770 works anyway"
+            note "the window failed to build, the output above says why. Run this installer again afterwards"
     fi
 elif [ -n "$RELEASE" ]; then
     mkdir -p "$(dirname "$BINARY")"
     install -m755 "${RELEASE}/deckswitch" "$BINARY"
-    rm -rf gui/dist
-    cp -a "${RELEASE}/dist" gui/dist
     log "taken from the release"
 elif command -v npm >/dev/null && command -v cargo >/dev/null; then
     log "building, the first time takes a few minutes"
     (cd gui && npm install --silent && npx tauri build --no-bundle) ||
-        note "the window failed to build, and the interface with it"
+        note "the window failed to build, the output above says why. Run this installer again afterwards"
 else
     note "this version has no finished window, and building one takes npm and cargo"
 fi
@@ -339,7 +337,6 @@ fi
 
 printf '\n\033[1;32m==>\033[0m \033[1mInstallation complete.\033[0m\n\n'
 printf '  Open it    "DECK//SWITCH" in the application menu\n'
-printf '  In a browser  http://127.0.0.1:8770\n'
 printf '  Logs       journalctl --user -u deckswitch -f\n'
 
 if [ ${#NOTES[@]} -gt 0 ]; then

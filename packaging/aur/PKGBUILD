@@ -133,7 +133,6 @@ package() {
   # `deckswitch.paths` sucht genau hier, sobald kein Checkout vorliegt.
   install -d "$pkgdir/usr/share/$pkgname"
   cp -r backend/plugins "$pkgdir/usr/share/$pkgname/plugins"
-  cp -r gui/dist "$pkgdir/usr/share/$pkgname/gui"
   install -Dm644 -t "$pkgdir/usr/share/$pkgname/overlay" packaging/overlay/*.qml
 
   # -- Programme -----------------------------------------------------------

@@ -123,7 +123,7 @@ def main() -> None:
 
     print("\nDie Pfade des Pakets stimmen mit paths.py überein")
     # Was das Rezept ablegt, muss dort liegen, wo die App ohne Checkout sucht.
-    for ordner in ("plugins", "gui", "overlay"):
+    for ordner in ("plugins", "overlay"):
         check(f"/usr/share/deckswitch/{ordner} wird gefüllt",
               f'"$pkgdir/usr/share/$pkgname/{ordner}' in text
               or f'"$pkgdir/usr/share/$pkgname"' in text and ordner == "plugins")
@@ -182,7 +182,7 @@ def main() -> None:
     build = (skripte / "build-deb.sh").read_text(encoding="utf-8")
     for source in re.findall(r'\$\{REPO\}"?/((?:packaging|backend|docs|gui/src-tauri)[\w./-]*\w)', build):
         check(f"{source} exists", (wurzel / source).exists())
-    for folder in ("plugins", "gui", "overlay"):
+    for folder in ("plugins", "overlay"):
         check(f"/usr/share/deckswitch/{folder} is filled", f'"${{SHARE}}/{folder}"' in build)
 
     verzeichnisse = re.search(r"^CODE_DIRS=\((.+)\)$", (skripte / "get.sh").read_text(encoding="utf-8"), re.M)[1]

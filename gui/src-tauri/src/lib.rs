@@ -5,6 +5,8 @@ use std::sync::Mutex;
 
 use tauri::{DragDropEvent, Manager};
 
+mod backend;
+
 /// Größte Datei, die sich ins Fenster ziehen lässt. Plugin-Archive und
 /// Symbole sind klein; die Grenze verhindert nur, dass ein versehentlich
 /// gezogenes Video komplett in den Speicher wandert.
@@ -101,6 +103,7 @@ pub fn run() {
         merke_abgelegte(webview.app_handle(), ablegen);
       }
     })
+    .plugin(backend::plugin())
     // Nur ein Fenster. Wer die App ein zweites Mal startet — über das
     // Symbol im Systemabschnitt, den Menüeintrag oder das Terminal —
     // bekommt das vorhandene Fenster nach vorn geholt, statt ein weiteres

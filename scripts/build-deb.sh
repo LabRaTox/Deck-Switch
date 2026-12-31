@@ -5,7 +5,7 @@
 #
 #   scripts/build-deb.sh <finished files> <output folder>
 #
-# The first folder holds what build-release-files.sh made: deckswitch, dist/
+# The first folder holds what build-release-files.sh made: deckswitch
 # and wheels/. The package carries its own Python with everything installed
 # into it, so it depends on system libraries only and loads nothing later.
 
@@ -58,7 +58,6 @@ find "${LIB}/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 install -m755 "${FILES}/deckswitch" "${LIB}/deckswitch"
 cp -r "${REPO}/backend/plugins" "${SHARE}/plugins"
 find "$SHARE" -name __pycache__ -type d -prune -exec rm -rf {} +
-cp -r "${FILES}/dist" "${SHARE}/gui"
 install -Dm644 -t "${SHARE}/overlay" "${REPO}"/packaging/overlay/*.qml
 
 install -Dm755 "${REPO}/packaging/deb/deckswitch" "${ROOT}/usr/bin/deckswitch"

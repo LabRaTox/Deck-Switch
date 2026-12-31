@@ -3,9 +3,8 @@
 Alles Nutzerbezogene liegt unter ``~/.config/deckswitch/`` (laut Spec),
 alles Mitgelieferte relativ zum Repo bzw. zum installierten Paket.
 
-**Zwei Betriebsarten.** Aus einem Checkout heraus liegen Plugins, Overlay
-und gebaute Oberfläche dort, wo sie im Repo entstehen — in drei
-verschiedenen Ordnern. Als Paket installiert liegen sie gemeinsam unter
+**Zwei Betriebsarten.** Aus einem Checkout heraus liegen Plugins und
+Overlay dort, wo sie im Repo entstehen, in verschiedenen Ordnern. Als Paket installiert liegen sie gemeinsam unter
 ``/usr/share/deckswitch/``. Welche der beiden gilt, entscheidet sich hier
 an genau einer Stelle; der übrige Code fragt nur noch nach dem fertigen
 Pfad. Vorher stand die Rechnerei an vier Stellen verstreut, jede mit einem
@@ -86,9 +85,6 @@ BUILTIN_PLUGINS_DIR: Path = _bundled("backend/plugins", "plugins")
 OVERLAY_QML: Path = _bundled(
     "packaging/overlay/deck-overlay.qml", "overlay/deck-overlay.qml"
 )
-
-#: Die gebaute Oberfläche, die der Server ausliefert.
-GUI_DIST: Path = _bundled("gui/dist", "gui")
 
 def gui_command() -> list[str] | None:
     """Der Befehl, der das Fenster öffnet — oder ``None``, wenn es keins gibt.

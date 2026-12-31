@@ -34,8 +34,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, texte
@@ -2190,25 +2189,6 @@ def create_app(
             pass
         except Exception as exc:
             log.debug("WebSocket beendet: %s", exc)
-
-    # ======================================================================
-    # Ausgelieferte GUI (falls gebaut)
-    # ======================================================================
-
-    gui_dist = paths.GUI_DIST
-    if gui_dist.is_dir():
-        app.mount("/", StaticFiles(directory=str(gui_dist), html=True), name="gui")
-    else:
-
-        @app.get("/")
-        async def root() -> JSONResponse:
-            return JSONResponse(
-                {
-                    "name": "DECK//SWITCH",
-                    "hint": texte.t("server.gui_nicht_gebaut_ordner"),
-                    "api": "/api/docs",
-                }
-            )
 
     return app
 

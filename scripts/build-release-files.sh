@@ -25,7 +25,6 @@ trap 'rm -rf "$WORK"' EXIT
 
 (cd "${REPO}/gui" && npm ci && npx tauri build --no-bundle)
 install -m755 "${REPO}/gui/src-tauri/target/release/deckswitch" "${WORK}/deckswitch"
-cp -a "${REPO}/gui/dist" "${WORK}/dist"
 
 uv venv --quiet --python "$PYTHON_VERSION" "${WORK}/build"
 uv pip install --quiet --python "${WORK}/build/bin/python" pip
@@ -35,7 +34,7 @@ uv pip install --quiet --python "${WORK}/build/bin/python" pip
     evdev "xkbcommon<1.5"
 rm -rf "${WORK}/build"
 
-tar -C "$WORK" -czf "${OUT}/${ASSET}" deckswitch dist wheels
+tar -C "$WORK" -czf "${OUT}/${ASSET}" deckswitch wheels
 (cd "$OUT" && sha256sum "$ASSET" > "${ASSET}.sha256")
 echo "${OUT}/${ASSET}"
 

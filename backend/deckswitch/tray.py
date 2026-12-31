@@ -21,7 +21,7 @@ import logging
 import os
 import subprocess
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 
 from dbus_fast import BusType, Variant
 from dbus_fast.aio import MessageBus
@@ -31,7 +31,7 @@ from PIL import Image
 
 from . import paths
 
-from .services import brand
+from .services import brand, notification
 from . import texte
 
 log = logging.getLogger(__name__)
@@ -242,13 +242,8 @@ class TrayItem(ServiceInterface):
 # --------------------------------------------------------------------------
 
 
-def open_gui(url: str) -> None:
-    """Öffnet das Fenster; ersatzweise die Oberfläche im Browser.
-
-    Das Fenster ist der reguläre Weg in die Anwendung. Nur wenn es
-    keines gibt — nicht gebaut, nicht installiert — bleibt der Browser,
-    der dieselbe Oberfläche vom selben Server bekommt.
-    """
+def open_gui() -> None:
+    """Öffnet das Fenster. Fehlt es, sagt eine Benachrichtigung, was zu tun ist."""
     befehl = paths.gui_command()
     if befehl is not None:
         try:
@@ -270,10 +265,23 @@ def open_gui(url: str) -> None:
         except OSError as exc:
             log.warning("Fenster ließ sich nicht starten: %s", exc)
 
-    try:
-        webbrowser.open(url)
-    except Exception as exc:
-        log.warning("Oberfläche ließ sich nicht öffnen: %s", exc)
+    log.warning("The window is not installed")
+    _spawn(notification.notify(
+        texte.t("tray.no_window"),
+        texte.t("tray.no_window_text"),
+        texte.t("tray.no_window_action"),
+        lambda: webbrowser.open(texte.t("tray.no_window_url")),
+    ))
+
+
+#: asyncio hält Aufgaben nur schwach fest, ohne die Menge verschwänden sie.
+_tasks: set[asyncio.Task] = set()
+
+
+def _spawn(coroutine: Coroutine) -> None:
+    task = asyncio.ensure_future(coroutine)
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
 
 
 class SystemTray:
@@ -282,12 +290,10 @@ class SystemTray:
     def __init__(
         self,
         *,
-        url: str,
         on_reconnect: Callable[[], None] | None = None,
         on_quit: Callable[[], None] | None = None,
         on_brightness: Callable[[int], None] | None = None,
     ) -> None:
-        self.url = url
         self._on_reconnect = on_reconnect
         self._on_quit = on_quit
         self._on_brightness = on_brightness
@@ -389,7 +395,7 @@ class SystemTray:
                 state += " " + texte.t("tray.abgedunkelt")
         else:
             state = texte.t("tray.kein_geraet_verbunden")
-        return f"{state}\n{self.url}"
+        return state
 
     # -- Menüaktionen ------------------------------------------------------
 
@@ -408,7 +414,7 @@ class SystemTray:
         ]
 
     def open_gui(self) -> None:
-        open_gui(self.url)
+        open_gui()
 
     def _reconnect(self) -> None:
         if self._on_reconnect is not None:

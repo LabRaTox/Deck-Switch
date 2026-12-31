@@ -38,7 +38,22 @@ fi
 # -------------------------------------------------------------- Backend
 
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-BACKEND_URL='http://127.0.0.1:8770/api/device'
+
+# Port und Adresse aus dem Abschnitt "app" der Konfiguration. Das Backend
+# schreibt die Datei eingerückt, "port" gibt es auch bei Plugins.
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/deckswitch/config.json"
+einstellung() {
+    sed -n "/^  \"app\": {/,/^  }/s/^    \"$1\": \"\{0,1\}\([^\",]*\).*/\1/p" \
+        "$CONFIG" 2>/dev/null || true
+}
+PORT=$(einstellung port)
+HOST=$(einstellung host)
+case "$HOST" in
+    ''|0.0.0.0|::) HOST=127.0.0.1 ;;
+    *:*) HOST="[$HOST]" ;;
+esac
+[ "${PORT:-0}" != 0 ] || PORT=8770
+BACKEND_URL="http://$HOST:$PORT/api/device"
 
 erreichbar() {
     curl -sf -o /dev/null --max-time 2 "$BACKEND_URL" 2>/dev/null

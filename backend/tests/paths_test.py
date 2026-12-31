@@ -50,7 +50,6 @@ def im_unterprozess(share_dir: str | None) -> dict[str, str]:
             "repo_root": str(paths.REPO_ROOT) if paths.REPO_ROOT else "",
             "plugins": str(paths.BUILTIN_PLUGINS_DIR),
             "overlay": str(paths.OVERLAY_QML),
-            "gui": str(paths.GUI_DIST),
         }))
         """
     )
@@ -81,8 +80,6 @@ def main() -> None:
     check("das Overlay-QML liegt im Repo",
           repo["overlay"] == str(WURZEL / "packaging" / "overlay" / "deck-overlay.qml"))
     check("und ist auch wirklich da", Path(repo["overlay"]).is_file())
-    check("die Oberfläche liegt im Repo",
-          repo["gui"] == str(WURZEL / "gui" / "dist"))
 
     print("\nAls Paket installiert (nachgestellt)")
     inst = im_unterprozess("/usr/share/deckswitch")
@@ -90,7 +87,6 @@ def main() -> None:
     check("Plugins unter /usr/share", inst["plugins"] == "/usr/share/deckswitch/plugins")
     check("Overlay unter /usr/share",
           inst["overlay"] == "/usr/share/deckswitch/overlay/deck-overlay.qml")
-    check("Oberfläche unter /usr/share", inst["gui"] == "/usr/share/deckswitch/gui")
 
     print("\nNiemand rechnet mehr selbst")
     # Die vier Fundstellen von früher. Wer wieder eine einbaut, hebelt die

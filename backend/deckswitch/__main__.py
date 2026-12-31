@@ -180,7 +180,6 @@ async def _start_tray(runtime: Runtime, url: str, stopping: asyncio.Event):
         runtime.save_config()
 
     tray = SystemTray(
-        url=url,
         on_reconnect=reconnect,
         on_quit=stopping.set,
         on_brightness=brightness,
