@@ -6,6 +6,7 @@ import { localized } from "../i18n";
 import { abhaengigkeitenText } from "../lib/abhaengigkeiten";
 import { downloadsGesamt } from "../lib/downloads";
 import { imagesFor } from "../lib/images";
+import { useStore } from "../store";
 import type { PluginInfo, StorePlugin } from "../types";
 import { Bewertung } from "./Bewertung";
 import { type Angaben, DetailAngaben } from "./DetailAngaben";
@@ -45,6 +46,8 @@ export function PluginDetail({
 }) {
   const { t, i18n } = useTranslation();
   const [grosses, setGrosses] = useState(0);
+  const uninstall = useStore((s) => s.uninstallPlugin);
+  const [entfernt, setEntfernt] = useState(false);
 
   const manifest = plugin.manifest;
   const bilder = imagesFor(i18n.language, manifest.screenshots, manifest.screenshots_i18n);
@@ -74,6 +77,16 @@ export function PluginDetail({
       abgebrochen = true;
     };
   }, [plugin.id, imKatalog]);
+
+  async function deinstalliere() {
+    const name = localized(manifest.name, i18n.language);
+    if (!window.confirm(t("plugins.uninstallConfirm", { name }))) return;
+    setEntfernt(true);
+    await uninstall(plugin.id);
+    // Einen Fehler meldet der Store selbst. Dann bleibt die Seite offen.
+    if (useStore.getState().plugins.some((p) => p.id === plugin.id)) setEntfernt(false);
+    else onBack();
+  }
 
   const angaben: Angaben = {
     type: t(`plugins.types.${manifest.type}`),
@@ -177,6 +190,17 @@ export function PluginDetail({
           <h3>{t("plugins.details")}</h3>
           <DetailAngaben angaben={angaben} />
           {storeEintrag && <Bewertung slug={storeEintrag.slug} />}
+          {/* Eingebaute Plugins gehören zur App und lassen sich nur abschalten. */}
+          {!plugin.builtin && (
+            <button
+              type="button"
+              className="btn danger detail-deinstallieren"
+              disabled={entfernt}
+              onClick={() => void deinstalliere()}
+            >
+              {t("plugins.uninstall")}
+            </button>
+          )}
         </aside>
       </div>
     </div>

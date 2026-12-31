@@ -28,7 +28,7 @@ interface Code {
   interval: number;
 }
 
-export function TwitchVerbinden({ vorher }: { vorher?: () => Promise<void> }) {
+export function TwitchVerbinden() {
   const { t } = useTranslation();
   // Nach dem An- und Abmelden ändert sich, was die Plugin-Karte über ihren
   // Zustand sagt. Ohne dieses Auffrischen stünde dort weiter „nicht mit
@@ -69,11 +69,6 @@ export function TwitchVerbinden({ vorher }: { vorher?: () => Promise<void> }) {
     setFehler("");
     setLaeuft(true);
     try {
-      // Erst übernehmen, was im Formular steht: Das Plugin liest seine
-      // Zugangsdaten aus der Konfiguration, nicht aus den Eingabefeldern.
-      // Ohne diesen Schritt scheitert das Verbinden an Werten, die der
-      // Benutzer vor sich sieht — und das ist nicht zu erklären.
-      await vorher?.();
       const gestartet = (await api.pluginCommand("twitch", "verbinden")) as unknown as Code;
       if (diese !== runde.current) return;
       setCode(gestartet);

@@ -692,22 +692,27 @@ function PluginCard({
   const setPluginConfig = useStore((s) => s.setPluginConfig);
   const setPluginEnabled = useStore((s) => s.setPluginEnabled);
   const uninstall = useStore((s) => s.uninstallPlugin);
+  const refreshPlugins = useStore((s) => s.refreshPlugins);
 
   const [draft, setDraft] = useState<Record<string, unknown>>(plugin.config);
   const [saved, setSaved] = useState(false);
 
   /**
    * Was im Formular steht in die Konfiguration übernehmen.
-   *
-   * Gebraucht von den Plugins, deren Einrichtung an einem Knopf hängt:
-   * Sie lesen ihre Zugangsdaten aus der Konfiguration, und die kennt das
-   * Eingabefeld nicht.
    */
   async function uebernimm() {
     await setPluginConfig(plugin.id, draft);
     setDirty(false);
     setSaved(true);
     setSpeicherFehler("");
+  }
+
+  /** Das Plugin hat die Formularwerte selbst gespeichert. */
+  function vomPluginGespeichert() {
+    setDirty(false);
+    setSaved(true);
+    setSpeicherFehler("");
+    void refreshPlugins();
   }
 
   /** Speichern mit Meldung im Dialog. ``false``, wenn es nicht geklappt hat. */
@@ -910,13 +915,11 @@ function PluginCard({
             }}
           />
 
-          {/* „Verbinden" braucht die Zugangsdaten in der Konfiguration,
-              nicht bloß im Feld. Also wird vorher gespeichert, was offen
-              ist — sonst scheitert das Anmelden an Werten, die auf dem
-              Bildschirm stehen. */}
-          {plugin.id === "discord" && <DiscordConnect />}
-          {plugin.id === "twitch" && <TwitchVerbinden vorher={uebernimm} />}
-          {plugin.id === "youtube" && <YouTubeVerbinden vorher={uebernimm} />}
+          {/* „Verbinden" schickt mit, was im Formular steht. Speichern ist
+              Sache des Plugins, es meldet zurück, ob es das getan hat. */}
+          {plugin.id === "discord" && <DiscordConnect werte={draft} onGespeichert={vomPluginGespeichert} />}
+          {plugin.id === "twitch" && <TwitchVerbinden />}
+          {plugin.id === "youtube" && <YouTubeVerbinden werte={draft} onGespeichert={vomPluginGespeichert} />}
         </Modal>
       )}
     </div>
@@ -927,7 +930,13 @@ function PluginCard({
  * Discord braucht einen Schritt, der in kein Eingabefeld passt: Der
  * Discord-Client fragt beim ersten Verbinden per Dialog um Erlaubnis.
  */
-function DiscordConnect() {
+function DiscordConnect({
+  werte,
+  onGespeichert,
+}: {
+  werte: Record<string, unknown>;
+  onGespeichert: () => void;
+}) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ connected?: boolean; user?: unknown; error?: string }>(
@@ -953,7 +962,8 @@ function DiscordConnect() {
           setBusy(true);
           setStatus({});
           try {
-            const result = await api.pluginCommand("discord", "connect");
+            const result = await api.pluginCommand("discord", "connect", { config: werte });
+            if (result.saved) onGespeichert();
             setStatus(result as typeof status);
           } catch (error) {
             setStatus({

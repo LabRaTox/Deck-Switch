@@ -2184,6 +2184,12 @@ input[type="checkbox"] {
   padding: 14px 16px;
 }
 
+.detail-deinstallieren {
+  justify-content: center;
+  width: 100%;
+  margin-top: 16px;
+}
+
 .detail-angaben dl {
   margin: 0;
   display: flex;

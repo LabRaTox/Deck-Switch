@@ -25,9 +25,18 @@ interface Code {
   code: string;
   url: string;
   interval: number;
+  saved?: boolean;
 }
 
-export function YouTubeVerbinden({ vorher }: { vorher?: () => Promise<void> }) {
+export function YouTubeVerbinden({
+  werte,
+  onGespeichert,
+}: {
+  /** Was gerade im Formular steht. */
+  werte: Record<string, unknown>;
+  /** Das Plugin hat die mitgeschickten Werte gespeichert. */
+  onGespeichert: () => void;
+}) {
   const { t } = useTranslation();
   // Nach dem An- und Abmelden ändert sich, was die Plugin-Karte über ihren
   // Zustand sagt. Ohne dieses Auffrischen stünde dort weiter „nicht mit
@@ -68,12 +77,11 @@ export function YouTubeVerbinden({ vorher }: { vorher?: () => Promise<void> }) {
     setFehler("");
     setLaeuft(true);
     try {
-      // Erst übernehmen, was im Formular steht: Das Plugin liest seine
-      // Zugangsdaten aus der Konfiguration, nicht aus den Eingabefeldern.
-      // Ohne diesen Schritt scheitert das Verbinden an Werten, die der
-      // Benutzer vor sich sieht — und das ist nicht zu erklären.
-      await vorher?.();
-      const gestartet = (await api.pluginCommand("youtube", "verbinden")) as unknown as Code;
+      // Was im Formular steht, geht mit. Gespeichert wird es vom Plugin.
+      const gestartet = (await api.pluginCommand("youtube", "verbinden", {
+        config: werte,
+      })) as unknown as Code;
+      if (gestartet.saved) onGespeichert();
       if (diese !== runde.current) return;
       setCode(gestartet);
       frage(Math.max(3, gestartet.interval || 5), diese);
