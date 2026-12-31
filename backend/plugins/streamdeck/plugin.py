@@ -60,14 +60,11 @@ class StreamdeckPlugin(ActionPlugin):
         Profil, und der Weg zurück braucht keine eigene.
         """
         gewaehlt = (settings.get("profile_id") or "").strip()
-        name = ""
-        if gewaehlt:
-            profil = self.services.config.profiles.get(gewaehlt)
-            if profil is None:
-                self.notify_error(self.t("profil_fehlt"))
-                return
-            name = profil.name
-        if not ctx.services.runtime.switch_profile(name):
+        if gewaehlt and gewaehlt not in self.services.config.profiles:
+            self.notify_error(self.t("profil_fehlt"))
+            return
+        # Die Kennung und nicht der Name: Zwei Profile dürfen gleich heißen.
+        if not ctx.services.runtime.switch_profile(gewaehlt):
             # Kein Fehler: Wer auf dem Profil steht, das die Taste meint,
             # hat nichts falsch gemacht.
             self.services.runtime.request_redraw()

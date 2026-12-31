@@ -420,6 +420,24 @@
         "de": "Lautstärke eines einzelnen Programms (nach Name gesucht).",
         "en": "Volume of a single application (matched by name)."
       },
+      "states": [
+        {
+          "id": "default",
+          "name": {
+            "de": "Normal",
+            "en": "Normal"
+          },
+          "default_icon": "app-window"
+        },
+        {
+          "id": "muted",
+          "name": {
+            "de": "Stumm",
+            "en": "Muted"
+          },
+          "default_icon": "volume-3"
+        }
+      ],
       "inputs": [
         "dial"
       ],

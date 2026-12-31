@@ -12,6 +12,8 @@ drehen.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from deckswitch.plugins.base import ActionPlugin
 
 
@@ -39,11 +41,15 @@ class SoundPlugin(ActionPlugin):
                 "sink": (settings.get("sink") or "").strip(),
                 "volume": _lautstaerke(settings.get("volume")),
                 "loop": bool(settings.get("loop")),
+                "on_error": lambda grund: self.notify_error(
+                    self.t("wiedergabe_fehlgeschlagen", datei=Path(path).name, grund=grund)
+                ),
             }
+            owner = _besitzer(settings, ctx)
             if settings.get("mode") == "toggle":
-                sound.toggle(path, owner=ctx.key, **options)
+                sound.toggle(path, owner=owner, **options)
             else:
-                sound.play(path, owner=ctx.key, **options)
+                sound.play(path, owner=owner, **options)
         except Exception as exc:
             self.notify_error(f"{action_id}: {exc}")
         ctx.request_redraw()
@@ -53,7 +59,7 @@ class SoundPlugin(ActionPlugin):
     def get_state(self, action_id, settings, ctx):
         if action_id != "play":
             return None
-        return "playing" if self.services.sound.is_playing(ctx.key) else "default"
+        return "playing" if self.services.sound.is_playing(_besitzer(settings, ctx)) else "default"
 
     def get_label(self, action_id, settings, ctx):
         if ctx.appearance.label_text or action_id != "play":
@@ -63,8 +69,6 @@ class SoundPlugin(ActionPlugin):
             return None
         # Ohne eigene Beschriftung der Dateiname ohne Endung — das ist fast
         # immer der Name des Klangs.
-        from pathlib import Path
-
         return Path(path).stem or None
 
     # -- Auswahllisten -----------------------------------------------------
@@ -85,6 +89,15 @@ class SoundPlugin(ActionPlugin):
     def get_status(self):
         ok, reason = self.services.sound.available()
         return {"connected": ok, "detail": reason or self.t("status.bereit")}
+
+
+def _besitzer(settings, ctx) -> str:
+    """Wem eine Wiedergabe gehört.
+
+    Die Belegung allein reicht nicht: Die Schritte einer Multi-Aktion teilen
+    sich eine, und der zweite Klang hielte sonst den ersten an.
+    """
+    return "|".join((ctx.key, str(settings.get("sink") or ""), str(settings.get("path") or "")))
 
 
 def _lautstaerke(wert) -> int:

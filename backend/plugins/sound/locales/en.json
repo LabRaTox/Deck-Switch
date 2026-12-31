@@ -2,5 +2,6 @@
   "keine_datei": "No audio file set",
   "klaenge_angehalten": "{anzahl} sound(s) stopped",
   "standardgeraet": "Default device",
-  "status.bereit": "ready"
+  "status.bereit": "ready",
+  "wiedergabe_fehlgeschlagen": "{datei} cannot be played: {grund}"
 }

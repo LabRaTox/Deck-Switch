@@ -48,7 +48,8 @@ class DeckLayout:
     canvas: tuple[int, int]
     #: Ein Rechteck ``(x, y, w, h)`` je Taste, in Lesereihenfolge.
     keys: list[tuple[int, int, int, int]]
-    #: Rechteck des Touchstrips auf der Canvas.
+    #: Rechteck des Touchstrips auf der Canvas. Ohne Touchstrip hat es die
+    #: Höhe null.
     strip: tuple[int, int, int, int]
     key_size: tuple[int, int]
     strip_size: tuple[int, int]
@@ -77,8 +78,12 @@ def layout(
     keys_height = rows * key_h + (rows - 1) * gap
 
     strip_w, strip_h = touchscreen_size
+    if strip_w <= 0 or strip_h <= 0:
+        strip_gap = 0
     # Höhe proportional zur Breite, die der Streifen auf der Canvas einnimmt.
-    canvas_strip_h = max(1, round(strip_h * width / max(1, strip_w)))
+    canvas_strip_h = (
+        max(1, round(strip_h * width / strip_w)) if strip_w > 0 and strip_h > 0 else 0
+    )
 
     keys = [
         (
@@ -126,13 +131,20 @@ def fit(image: Image.Image, size: tuple[int, int], mode: str = "cover") -> Image
     return canvas
 
 
-def split(frame: Image.Image, deck: DeckLayout) -> tuple[list[Image.Image], Image.Image]:
-    """Zerlegt ein Canvas-Bild in Tastenbilder und den Streifen."""
+def split(
+    frame: Image.Image, deck: DeckLayout
+) -> tuple[list[Image.Image], Image.Image | None]:
+    """Zerlegt ein Canvas-Bild in Tastenbilder und den Streifen.
+
+    Ein Deck ohne Touchstrip bekommt ``None`` als Streifen.
+    """
     keys = [
         frame.crop((x, y, x + w, y + h)).resize(deck.key_size, Image.LANCZOS)
         for x, y, w, h in deck.keys
     ]
     x, y, w, h = deck.strip
+    if h <= 0:
+        return keys, None
     strip = frame.crop((x, y, x + w, y + h)).resize(deck.strip_size, Image.LANCZOS)
     return keys, strip
 
@@ -142,7 +154,7 @@ class Frame:
     """Ein fertig zerlegtes Einzelbild samt Standzeit."""
 
     keys: list[Image.Image]
-    strip: Image.Image
+    strip: Image.Image | None
     duration_s: float
 
 

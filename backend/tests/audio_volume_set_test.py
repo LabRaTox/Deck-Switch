@@ -204,6 +204,47 @@ check("Lautstärke-Dial dreht weiter relativ",
       audio.calls == [("change_volume", DEFAULT_SINK, -5)], str(audio.calls))
 
 print()
+print("== App-Lautstärke ==")
+
+
+class FakeStreams(FakeAudio):
+    def __init__(self):
+        super().__init__()
+        self.streams = [{"index": i, "name": n, "muted": m, "volume": v} for i, n, m, v in
+                        ((1, "Firefox", False, 0.5), (2, "Firefox", True, 0.8), (3, "mpv", False, 1.0))]
+    def list_streams(self): return [dict(s) for s in self.streams]
+    def change_stream_volume(self, index, delta, volume=None): self.calls.append((index, delta))
+    def set_stream_mute(self, index, muted):
+        next(s for s in self.streams if s["index"] == index)["muted"] = muted
+
+
+audio = FakeStreams()
+p, ctx = bau(audio, {"app_name": "firefox", "step": 5}, input_type="dial", action="app_volume")
+p.on_dial_rotate("app_volume", ctx.settings, 1, ctx)
+check("Drehen trifft alle Streams der App", audio.calls == [(1, 5), (2, 5)], str(audio.calls))
+p.on_dial_push("app_volume", ctx.settings, ctx)
+check("Druck macht alle stumm", [s["muted"] for s in audio.streams] == [True, True, False])
+check("und das ist zu sehen", p.get_state("app_volume", ctx.settings, ctx) == "muted")
+p.on_dial_push("app_volume", ctx.settings, ctx)
+check("noch ein Druck macht alle laut", [s["muted"] for s in audio.streams] == [False] * 3)
+
+print()
+print("== Obergrenze ohne wpctl ==")
+from deckswitch.services.audio import AudioService
+dienst = AudioService()
+befehle = []
+dienst._run = lambda cmd, **k: befehle.append(cmd) or ""
+dienst._is_source = lambda target: False
+for stand, schritt, erwartet in ((1.0, 5, "+5%"), (1.48, 5, "+2%"), (1.5, 5, None), (1.7, 5, None), (1.7, -5, "-5%")):
+    dienst.get_volume = lambda target, v=stand: VolumeState(v, False, True)
+    befehle.clear()
+    dienst.change_volume("alsa_output.x", schritt)
+    check(f"Gerät: {stand:.0%} und {schritt:+d}", [b[-1] for b in befehle] == ([erwartet] if erwartet else []), str(befehle))
+    befehle.clear()
+    dienst.change_stream_volume(7, schritt, volume=stand)
+    check(f"App: {stand:.0%} und {schritt:+d}", [b[-1] for b in befehle] == ([erwartet] if erwartet else []), str(befehle))
+
+print()
 if FAILS:
     print(f"FEHLGESCHLAGEN: {len(FAILS)} — {', '.join(FAILS)}")
     sys.exit(1)

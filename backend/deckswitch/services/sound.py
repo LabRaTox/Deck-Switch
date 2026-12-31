@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from .. import texte
@@ -58,6 +59,8 @@ class Playback:
     thread: threading.Thread | None = field(default=None, repr=False)
     #: Weckt eine Schleife, die gerade zwischen zwei Durchläufen wartet.
     stopped: threading.Event = field(default_factory=threading.Event, repr=False)
+    #: Bekommt den Grund, wenn die Wiedergabe scheitert.
+    on_error: Callable[[str], None] | None = field(default=None, repr=False)
 
 
 class SoundService:
@@ -88,6 +91,7 @@ class SoundService:
         sink: str = "",
         volume: int = 100,
         loop: bool = False,
+        on_error: Callable[[str], None] | None = None,
     ) -> None:
         """Spielt eine Datei ab. Läuft dieselbe Belegung schon, wird ersetzt."""
         file = Path(path).expanduser()
@@ -98,7 +102,8 @@ class SoundService:
 
         self.stop(owner)
         process = self._spawn(file, sink=sink, volume=volume)
-        entry = Playback(process=process, path=str(file), owner=owner, loop=loop)
+        entry = Playback(process=process, path=str(file), owner=owner, loop=loop,
+                         on_error=on_error)
 
         # Ein Wächter-Thread hält die Schleife am Laufen und meldet das Ende.
         # Ohne ihn bliebe ein Zombie stehen und die Taste zeigte „läuft".
@@ -186,6 +191,11 @@ class SoundService:
                         return
                     continue
                 log.warning("Wiedergabe von '%s' fehlgeschlagen: %s", file, message)
+                if entry.on_error is not None:
+                    try:
+                        entry.on_error(message)
+                    except Exception:
+                        log.exception("Rückmeldung nach gescheiterter Wiedergabe hat geworfen")
 
             # Neu starten nur nach einem sauberen Durchlauf. Scheitert die
             # Wiedergabe, bringt ein weiterer Versuch nichts.

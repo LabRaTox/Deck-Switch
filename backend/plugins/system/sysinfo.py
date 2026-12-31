@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import glob
 import logging
+import shutil
 import subprocess
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from deckswitch.plugins.base import plugin_text
@@ -45,6 +47,13 @@ TEMP_REPROBE_S = 60.0
 #: immer null. Innerhalb dieses Abstands gilt der letzte Wert weiter.
 RATE_MIN_S = 0.5
 
+#: So lange gilt eine Messung des freien Platzes.
+DISK_TTL_S = 2.0
+#: So lange wartet die Kachel auf die allererste Messung.
+DISK_FIRST_WAIT_S = 0.2
+#: Antwortet ein Datenträger so lange nicht, gilt der letzte Wert nicht mehr.
+DISK_HANG_S = 10.0
+
 #: hwmon-Treiber, die die CPU-Temperatur liefern — in dieser Reihenfolge.
 CPU_TEMP_DRIVERS = ("k10temp", "coretemp", "zenpower", "cpu_thermal")
 
@@ -52,6 +61,18 @@ DRM = Path("/sys/class/drm")
 #: Hier steht je Karte ein Ordner, solange der NVIDIA-Treiber geladen ist.
 NVIDIA_GPUS = Path("/proc/driver/nvidia/gpus")
 AMD_VENDOR = "0x1002"
+NET = Path("/sys/class/net")
+
+
+#: Schnittstellen, deren Verkehr eine andere schon mitzählt: Tunnel laufen
+#: über die Netzwerkkarte, Container über Brücken.
+VIRTUAL_INTERFACES = ("lo", "veth", "br-", "docker", "virbr", "tun", "tap", "wg", "vnet",
+                      "podman", "tailscale", "zt")
+
+
+def _counts_twice(name: str) -> bool:
+    # Brücke, Bündel, VLAN: Der Kernel verweist auf die Schnittstelle darunter.
+    return name.startswith(VIRTUAL_INTERFACES) or any((NET / name).glob("lower_*"))
 
 
 @dataclass
@@ -63,6 +84,18 @@ class Reading:
     fraction: float | None
     text: str
     available: bool = True
+
+
+@dataclass
+class _Disk:
+    """Der letzte Stand eines Datenträgers und ob gerade gemessen wird."""
+
+    reading: "Reading | None" = None
+    at: float = 0.0
+    running: bool = False
+    started: float = 0.0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    done: threading.Event = field(default_factory=threading.Event)
 
 
 @dataclass
@@ -86,6 +119,7 @@ class SystemInfo:
         self._cpu_at = 0.0
         self._cpu_reading: Reading | None = None
         self._net: dict[str, _Rate] = {}
+        self._disks: dict[str, _Disk] = {}
         self._gpu: dict[str, float] = {}
         self._gpu_at = 0.0
         #: Vor diesem Zeitpunkt (monotonic) wird ``nvidia-smi`` nicht gefragt.
@@ -254,10 +288,45 @@ class SystemInfo:
         return self._temp(("nvme",), ceiling=80)
 
     def disk_usage(self, path: str = "/") -> Reading:
-        import shutil as _shutil
+        """Freier Platz. Gemessen wird im Hintergrund, hier steht der letzte Stand.
 
+        Ist der Server eines Netzlaufwerks weg, kehrt die Abfrage nicht
+        zurück. Im Vordergrund hielte sie das ganze Deck an.
+        """
+        path = path or "/"
+        disk = self._disks.setdefault(path, _Disk())
+        now = time.monotonic()
+        with disk.lock:
+            if not disk.running and (disk.reading is None or now - disk.at >= DISK_TTL_S):
+                disk.running, disk.started = True, now
+                disk.done.clear()
+                threading.Thread(target=self._measure_disk, args=(path, disk),
+                                 name="disk-usage", daemon=True).start()
+                first = disk.reading is None
+            else:
+                first = False
+        if first:
+            disk.done.wait(DISK_FIRST_WAIT_S)
+        if disk.reading is None:
+            return Reading(0.0, None, "…", available=False)
+        if disk.running and now - disk.started > DISK_HANG_S:
+            return Reading(0.0, None, "---", available=False)
+        return disk.reading
+
+    def _measure_disk(self, path: str, disk: "_Disk") -> None:
         try:
-            usage = _shutil.disk_usage(path or "/")
+            reading = self._read_disk(path)
+        except Exception:
+            log.exception("Freier Platz von '%s' nicht lesbar", path)
+            reading = Reading(0.0, None, "---", available=False)
+        with disk.lock:
+            disk.reading, disk.at, disk.running = reading, time.monotonic(), False
+        disk.done.set()
+
+    @staticmethod
+    def _read_disk(path: str) -> Reading:
+        try:
+            usage = shutil.disk_usage(path)
         except OSError:
             return Reading(0.0, None, "---", available=False)
         # Pseudo-Dateisysteme wie /proc melden eine Größe von null.
@@ -283,9 +352,7 @@ class SystemInfo:
         for line in lines:
             name, _, rest = line.partition(":")
             name = name.strip()
-            if name == "lo":
-                continue
-            if interface and name != interface:
+            if name != interface if interface else _counts_twice(name):
                 continue
             fields = rest.split()
             if len(fields) < 9:

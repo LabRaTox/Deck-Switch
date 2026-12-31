@@ -211,6 +211,47 @@ with mock.patch.object(S.shutil, "which", return_value="/usr/bin/pw-play"), \
 check("die Schleife startet höchstens ein paar Mal", 2 <= anzahl <= 5, f"{anzahl} Starts in 1,6 s")
 check("nach dem Stopp startet nichts mehr", len(starts) == anzahl)
 
+print("\nSoundboard: zwei Klänge einer Multi-Aktion")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins"))
+from sound import plugin as sound_plugin  # noqa: E402
+
+
+class Laeuft(Sofort):
+    def __init__(self, befehl, **k):
+        super().__init__(befehl, **k)
+        self.ende = threading.Event()
+
+    def communicate(self):
+        self.ende.wait(5)
+        return b"kaputt", b"kaputt"
+
+    def terminate(self):
+        self.returncode = -15
+        self.ende.set()
+
+
+zweiter = leer.with_name("zwei.wav")
+zweiter.write_bytes(leer.read_bytes())
+meldungen = []
+with mock.patch.object(S.shutil, "which", lambda n: "/usr/bin/pw-play" if n == "pw-play" else None), \
+     mock.patch.object(S.subprocess, "Popen", Laeuft):
+    dienst = S.SoundService()
+    dienste = SimpleNamespace(sound=dienst, plugin_dir=Path(sound_plugin.__file__).parent, runtime=SimpleNamespace(
+        notify=lambda *a, **k: meldungen.append(a), request_redraw=lambda: None))
+    klang = sound_plugin.SoundPlugin(SimpleNamespace(id="sound"), dienste)
+    ctx = SimpleNamespace(key="p:key:0", request_redraw=lambda: None)
+    klang.on_key_down("play", {"path": str(leer)}, ctx)
+    klang.on_key_down("play", {"path": str(zweiter)}, ctx)
+    check("der zweite Klang hält den ersten nicht an", len(dienst._playing) == 2 and
+          all(klang.get_state("play", {"path": str(p)}, ctx) == "playing" for p in (leer, zweiter)))
+    prozess = next(iter(dienst._playing.values())).process
+    prozess.returncode = 1
+    prozess.ende.set()
+    time.sleep(0.2)
+    check("scheitert die Wiedergabe, sieht man es in der App",
+          len(meldungen) == 1 and meldungen[0][0] == "error", str(meldungen))
+    dienst.stop_all()
+
 # ==========================================================================
 print("\nOverlay: schneller Doppeldruck")
 

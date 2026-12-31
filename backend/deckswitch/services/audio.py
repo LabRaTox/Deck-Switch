@@ -304,8 +304,13 @@ class AudioService:
                 ["wpctl", "set-volume", "-l", "1.5", target, f"{step:.0f}%{sign}"]
             )
         else:
+            # ``pactl`` kennt keine Obergrenze. Relativ bleibt es trotzdem, weil
+            # ein fester Wert die Balance der Kanäle einebnen würde.
+            if sign == "+":
+                step = _headroom(step, self.get_volume(target).volume)
             command = "set-source-volume" if self._is_source(target) else "set-sink-volume"
-            self._run(["pactl", command, _pactl_target(target), f"{sign}{step:.0f}%"])
+            if step >= 1:
+                self._run(["pactl", command, _pactl_target(target), f"{sign}{step:.0f}%"])
         self.invalidate()
         return self.get_volume(target)
 
@@ -472,11 +477,24 @@ class AudioService:
         self._run(["pactl", "set-sink-input-volume", str(index), f"{round(value * 100)}%"])
         self.invalidate()
 
-    def change_stream_volume(self, index: int, delta_percent: float) -> None:
+    def change_stream_volume(
+        self, index: int, delta_percent: float, *, volume: float | None = None
+    ) -> None:
+        """Relative Änderung. ``volume`` ist der Stand davor, falls schon bekannt."""
+        step = abs(delta_percent)
         sign = "+" if delta_percent >= 0 else "-"
-        self._run(
-            ["pactl", "set-sink-input-volume", str(index), f"{sign}{abs(delta_percent):.0f}%"]
-        )
+        if sign == "+":
+            if volume is None:
+                volume = next(
+                    (s["volume"] for s in self.list_streams() if s["index"] == index), 0.0
+                )
+            step = _headroom(step, volume)
+        if step >= 1:
+            self._run(["pactl", "set-sink-input-volume", str(index), f"{sign}{step:.0f}%"])
+        self.invalidate()
+
+    def set_stream_mute(self, index: int, muted: bool) -> None:
+        self._run(["pactl", "set-sink-input-mute", str(index), "1" if muted else "0"])
         self.invalidate()
 
     def toggle_stream_mute(self, index: int) -> None:
@@ -628,6 +646,11 @@ def _stream_zieht_um(stream: dict, alt: dict | None, neu: dict | None) -> bool:
     if alt is not None:
         return stream.get("sink") == alt.get("index")
     return True
+
+
+def _headroom(step: float, volume: float) -> float:
+    """Der Schritt nach oben, gekürzt auf das, was bis 150 % noch fehlt."""
+    return min(step, max(0, 150 - round(volume * 100)))
 
 
 def _pactl_target(target: str) -> str:

@@ -1,8 +1,8 @@
 """System-Plugin: Programme, Tastenkombinationen, Text, Medien, Sitzung.
 
-Gestartete Prozesse werden bewusst abgekoppelt (eigene Session, Ausgabe
-verworfen): das Deck ist eine Fernbedienung, kein Terminal — ein gestartetes
-Programm darf nicht sterben, wenn das Backend neu startet.
+Gestartete Prozesse werden bewusst abgekoppelt (``services/launcher.py``):
+das Deck ist eine Fernbedienung, kein Terminal — ein gestartetes Programm
+darf nicht sterben, wenn das Backend neu startet.
 
 Zwei Nachbarmodule gehören dazu: ``sysinfo`` liest die Messwerte,
 ``ddc`` regelt die Monitorhelligkeit. Letzteres ist deshalb ausgelagert,
@@ -17,7 +17,6 @@ was eine Taste damit anstellt.
 from __future__ import annotations
 
 import asyncio
-import os
 import shlex
 import shutil
 import subprocess
@@ -25,6 +24,8 @@ import time
 from pathlib import Path
 
 from deckswitch.plugins.base import ActionPlugin
+from deckswitch.services.launcher import start_detached
+from deckswitch.services.media import MediaState
 
 from .ddc import DdcController
 from .sysinfo import Reading, SystemInfo
@@ -35,6 +36,12 @@ ACCENT = "#0ea5e9"
 #: gedrückt wurde. Danach fängt das Zählen von vorn an — sonst schaltete ein
 #: vergessener erster Druck Stunden später den Rechner aus.
 CONFIRM_WINDOW_S = 3.0
+
+#: So lange nach einer erfolglosen Suche wird erneut nach Monitoren gesehen.
+#: Die Pause verdoppelt sich bis zur Obergrenze: Ein Monitor, der gerade aus
+#: ist, soll zurückkommen, einer ohne DDC nicht dauernd den Bus belegen.
+DISPLAY_RETRY_S = 30.0
+DISPLAY_RETRY_MAX_S = 600.0
 
 #: Ab diesen Anteilen färbt sich der Balken einer Monitor-Kachel um.
 WARN_AT = 0.75
@@ -68,6 +75,14 @@ class SystemPlugin(ActionPlugin):
         super().__init__(manifest, services)
         self.info = SystemInfo()
         self.ddc = DdcController()
+        self._display_search = False
+        self._display_retry_at = 0.0
+        self._display_pause = DISPLAY_RETRY_S
+        #: Zustand je eingestelltem Player. Zwei Tasten können verschiedene meinen.
+        self._media: dict[str, MediaState] = {}
+        #: Welche Umschalter auf ihrer zweiten Kombination stehen. Hier und
+        #: nicht in ``scratch``, das ein Seitenwechsel leert.
+        self._toggled: set[tuple[str, ...]] = set()
 
     def _apply_units(self) -> None:
         """Einheit aus den Plugin-Einstellungen übernehmen."""
@@ -84,14 +99,28 @@ class SystemPlugin(ActionPlugin):
         # würde der Start des Backends genau so lange stehen.
         self.run_async(self._prime_displays())
 
-    async def _prime_displays(self):
-        import asyncio
-
+    async def _prime_displays(self, wanted: int | None = None):
+        """Monitore suchen und lesen. ``wanted`` ist einer, der noch fehlt."""
         def work():
-            for display in self.ddc.displays():
-                self.ddc.read_brightness(display.number)
+            before = self.ddc.known_displays()
+            missing = not before or (
+                wanted is not None and wanted not in [d.number for d in before]
+            )
+            displays = self.ddc.displays(refresh=missing)
+            for display in displays:
+                # Kommt einer dazu, können sich die Nummern verschieben.
+                if displays != before or self.ddc.brightness(display.number) is None:
+                    self.ddc.read_brightness(display.number)
 
-        await asyncio.get_running_loop().run_in_executor(None, work)
+        if self._display_search:
+            return
+        self._display_search = True
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, work)
+        finally:
+            self._display_retry_at = time.monotonic() + self._display_pause
+            self._display_pause = min(self._display_pause * 2, DISPLAY_RETRY_MAX_S)
+            self._display_search = False
         self.services.runtime.request_redraw()
         self.services.runtime.publish_plugin_status(self.manifest.id)
 
@@ -221,6 +250,14 @@ class SystemPlugin(ActionPlugin):
         if action_id not in ("monitor", "display_brightness"):
             return
         reading = self._reading(action_id, settings, ctx)
+        if (
+            action_id == "display_brightness"
+            and not reading.available
+            and _display_number(settings) is not None
+            and self.ddc.available()
+            and time.monotonic() >= self._display_retry_at
+        ):
+            self.run_async(self._prime_displays(_display_number(settings)))
         # Nur neu zeichnen, wenn sich der *angezeigte* Text ändert. Sonst
         # schickt eine CPU-Anzeige jede Sekunde ein Bild über USB, obwohl
         # dieselbe Zahl daraufsteht.
@@ -235,13 +272,21 @@ class SystemPlugin(ActionPlugin):
             return
         ctx.scratch["media_busy"] = True
         try:
-            state = await self.services.media.refresh(settings.get("player") or "")
+            state = await self._read_media(settings.get("player") or "")
         finally:
             ctx.scratch["media_busy"] = False
         signature = (state.playing, state.title, state.artist)
         if ctx.scratch.get("media") != signature:
             ctx.scratch["media"] = signature
             ctx.request_redraw()
+
+    async def _read_media(self, player: str) -> MediaState:
+        state = await self.services.media.refresh(player)
+        self._media[player] = state
+        return state
+
+    def _media_state(self, settings) -> MediaState:
+        return self._media.get(settings.get("player") or "") or MediaState()
 
     def get_label(self, action_id, settings, ctx):
         if action_id == "power" and ctx.scratch.get("armed_until", 0) > time.monotonic():
@@ -255,7 +300,7 @@ class SystemPlugin(ActionPlugin):
         if action_id == "window":
             return (settings.get("shortcut") or "").strip() or None
         if action_id == "multimedia" and settings.get("show_title"):
-            state = self.services.media.state
+            state = self._media_state(settings)
             return state.title or state.player or None
         # Ohne eigenes Label wenigstens einen sprechenden Namen zeigen.
         if action_id == "launch":
@@ -295,11 +340,11 @@ class SystemPlugin(ActionPlugin):
         if action_id == "hotkey":
             return "held" if ctx.scratch.get("held") else "default"
         if action_id == "hotkey_switch":
-            return "b" if ctx.scratch.get("toggled") else "a"
+            return "b" if _toggle_key(settings, ctx) in self._toggled else "a"
         if action_id == "power":
             return "armed" if ctx.scratch.get("armed_until", 0) > time.monotonic() else "default"
         if action_id == "multimedia":
-            return "playing" if self.services.media.state.playing else "paused"
+            return "playing" if self._media_state(settings).playing else "paused"
         return None
 
     # -- Auswahllisten -----------------------------------------------------
@@ -321,7 +366,8 @@ class SystemPlugin(ActionPlugin):
             if not self.ddc.available():
                 return []
             return [
-                {"value": str(d.number), "label": d.label} for d in self.ddc.displays()
+                {"value": str(d.number), "label": d.label}
+                for d in self.ddc.displays(refresh=not self.ddc.known_displays())
             ]
         if source == "interfaces":
             return [{"value": "", "label": self.t("option.alle_schnittstellen")}] + [
@@ -416,13 +462,14 @@ class SystemPlugin(ActionPlugin):
 
     def _switch_hotkey(self, settings, ctx) -> None:
         """Zwei Kombinationen im Wechsel — Elgatos „Hotkey Switch“."""
-        second = ctx.scratch.get("toggled", False)
+        toggle = _toggle_key(settings, ctx)
+        second = toggle in self._toggled
         key = "combo_b" if not second else "combo_a"
         combo = (settings.get(key) or "").strip()
         if not combo:
             raise ValueError(self.t("keine_tastenkombination_richtung"))
         self.services.input.send_combo(combo)
-        ctx.scratch["toggled"] = not second
+        self._toggled ^= {toggle}
         ctx.request_redraw()
 
     def _type_text(self, settings) -> None:
@@ -448,7 +495,7 @@ class SystemPlugin(ActionPlugin):
         media = self.services.media
         if not await media.control(command, player=player):
             self.notify_info(self.t("kein_medienspieler"))
-        await media.refresh(player)
+        await self._read_media(player)
         ctx.request_redraw()
 
     # -- Sitzung, Fenster, Bildschirmfoto ---------------------------------
@@ -535,8 +582,8 @@ class SystemPlugin(ActionPlugin):
             raise ValueError(self.t("kein_befehl"))
 
         parts = shlex.split(raw)
-        binary = parts[0]
-        if shutil.which(binary) is None and not Path(binary).expanduser().is_file():
+        binary = parts[0] = str(Path(parts[0]).expanduser())
+        if shutil.which(binary) is None and not Path(binary).is_file():
             raise FileNotFoundError(self.t("programm_nicht_gefunden", programm=binary))
 
         if settings.get("single_instance") and _is_running(Path(binary).name):
@@ -545,7 +592,7 @@ class SystemPlugin(ActionPlugin):
 
         working_dir = (settings.get("working_dir") or "").strip()
         cwd = str(Path(working_dir).expanduser()) if working_dir else None
-        _spawn(parts, cwd=cwd)
+        start_detached(parts, cwd=cwd)
 
     def _open_path(self, settings) -> None:
         raw = (settings.get("path") or "").strip()
@@ -554,7 +601,7 @@ class SystemPlugin(ActionPlugin):
         path = Path(raw).expanduser()
         if not path.exists():
             raise FileNotFoundError(self.t("pfad_existiert_nicht", pfad=path))
-        _spawn(["xdg-open", str(path)])
+        start_detached(["xdg-open", str(path)])
 
     def _open_url(self, settings) -> None:
         url = (settings.get("url") or "").strip()
@@ -564,7 +611,7 @@ class SystemPlugin(ActionPlugin):
             url = f"https://{url}"
         if not url.startswith(("http://", "https://")):
             raise ValueError(self.t("nur_http"))
-        _spawn(["xdg-open", url])
+        start_detached(["xdg-open", url])
 
     def _run_script(self, settings) -> None:
         command = (settings.get("command") or "").strip()
@@ -573,7 +620,7 @@ class SystemPlugin(ActionPlugin):
         shell = settings.get("shell") or "fish"
         if shutil.which(shell) is None:
             shell = "sh"
-        _spawn([shell, "-c", command])
+        start_detached([shell, "-c", command])
 
 
 def _display_number(settings) -> int | None:
@@ -584,16 +631,9 @@ def _display_number(settings) -> int | None:
         return None
 
 
-def _spawn(command: list[str], cwd: str | None = None) -> None:
-    subprocess.Popen(
-        command,
-        cwd=cwd,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-        env=os.environ.copy(),
-    )
+def _toggle_key(settings, ctx) -> tuple[str, ...]:
+    """Kennung eines Umschalters, auch wenn mehrere auf einem Dial gestapelt sind."""
+    return (ctx.deck_serial, ctx.key, str(settings.get("combo_a")), str(settings.get("combo_b")))
 
 
 #: So viele Zeichen des Programmnamens führt der Kernel (``comm``).

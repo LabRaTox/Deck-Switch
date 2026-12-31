@@ -7,12 +7,31 @@
 - **System tiles measure AMD graphics cards**: usage, temperature and memory,
   read from the `amdgpu` driver. With the NVIDIA driver loaded the NVIDIA card
   counts as before
+- The page of an installed plugin has a button to uninstall it, below the
+  ratings
+- 678 new Tabler icons, 75 redrawn (Tabler 3.65)
 
 ### Fixed
 
 - Downloads on a plugin's page count every version. The number was that of the
   latest version only and started at zero with each release. The list of your
   own plugins shows the total as well
+- A disk tile on a network drive whose server is gone no longer freezes the deck
+- Programs started from the deck keep running when DECK//SWITCH restarts
+- Volume stops at 150 % for a chosen device and for single applications too.
+  The application volume reaches all streams of a program and shows when it is
+  muted
+- Two sounds in one multi action play at the same time. A sound that cannot be
+  played is reported
+- Screensavers work on decks without a touch strip and use the real number of
+  columns
+- Switching profiles finds the right one when two have the same name
+- The hotkey switch keeps its position when you change the page
+- Media keys for different players no longer show each other's title
+- A monitor that was off at startup is found later
+- "All interfaces" no longer counts VPN and container traffic twice
+- `~` works in the path of a program
+- A changed system time zone applies without a restart
 
 ## 1.5.0 · 27 December 2026
 

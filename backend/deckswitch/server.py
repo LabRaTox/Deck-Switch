@@ -902,6 +902,7 @@ def create_app(
             session.device.info.key_size,
             session.device.info.key_count or 8,
             session.device.info.touchscreen_size,
+            session.device.info.key_columns,
         )
         try:
             image = session.screensaver_preview(source, layout)

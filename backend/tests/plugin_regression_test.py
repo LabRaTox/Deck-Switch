@@ -151,7 +151,7 @@ def _timer_mit_wecker(uhrzeit: str):
     profil.pages[seite.id] = seite
     sound = FakeSound()
     modul, plugin = plugin_aus(SOURCES / "timer", "TimerPlugin", config=config, sound=sound)
-    return modul, plugin, sound, f"{seite.id}:key:3"
+    return modul, plugin, sound, f"{seite.id}:key:3:alarm"
 
 
 def wecker_unsichtbar():
@@ -237,12 +237,14 @@ async def nachfragen_nach_fehler():
 
     def stream_kaputt():
         zaehler["twitch"] += 1
-        raise apimod.TwitchError("nicht erreichbar")
+        raise apimod.NichtErreichbar("nicht erreichbar")
 
     twitch.api.stream = stream_kaputt
     ctx = ctx_for(twitch, "status", {}, plugin_id="twitch")
+    twitch.services.runtime._loop = asyncio.get_running_loop()
     for _ in range(3):
         await twitch.on_tick("status", {}, ctx)
+        await asyncio.sleep(0.1)
     check("Twitch fragt einmal", zaehler["twitch"] == 1, str(zaehler["twitch"]))
     check("und meldet einmal", len(twitch.services.runtime.meldungen) == 1,
           str(twitch.services.runtime.meldungen))
@@ -261,8 +263,10 @@ async def nachfragen_nach_fehler():
 
     youtube.api.sendung = sendung_kaputt
     ctx = ctx_for(youtube, "viewers", {}, plugin_id="youtube")
+    youtube.services.runtime._loop = asyncio.get_running_loop()
     for _ in range(3):
         await youtube.on_tick("viewers", {}, ctx)
+        await asyncio.sleep(0.1)
     check("YouTube fragt einmal", zaehler["youtube"] == 1, str(zaehler["youtube"]))
     check("und meldet einmal", len(youtube.services.runtime.meldungen) == 1,
           str(youtube.services.runtime.meldungen))

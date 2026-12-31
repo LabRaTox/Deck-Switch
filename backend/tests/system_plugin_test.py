@@ -14,9 +14,12 @@ Aufruf:
 import _wache  # bricht ab, statt in die echte Config zu schreiben
 _wache.sichere_umgebung()
 
+import asyncio
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -198,6 +201,34 @@ with mock.patch("shutil.disk_usage", return_value=SimpleNamespace(total=0, used=
     except ZeroDivisionError:
         check("Größe null ergibt --- statt Absturz", False, "ZeroDivisionError")
 
+haengt = threading.Event()
+with mock.patch("shutil.disk_usage", side_effect=lambda _p: haengt.wait(5) or 1 / 0):
+    begonnen = time.perf_counter()
+    texte = [info.disk_usage("/mnt/weg").text for _ in range(5)]
+    dauer = time.perf_counter() - begonnen
+    uhr[0] += sysinfo.DISK_HANG_S + 1
+    haengt.set()
+check("ein totes Netzlaufwerk hält nichts an", dauer < 1 and texte == ["…"] * 5, f"{dauer:.2f} s")
+
+print("\nNetz")
+netz = baum / "net"
+(netz / "br0" / "lower_eth0").mkdir(parents=True)
+zeile = "{}: {} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+
+
+def dev(eth, rest):
+    return "\n\n" + "\n".join(zeile.format(n, eth if n == "eth0" else rest)
+                              for n in ("lo", "eth0", "br0", "wg0", "docker0"))
+
+
+info = sysinfo.SystemInfo()
+with mock.patch.object(sysinfo, "NET", netz), \
+     mock.patch.object(sysinfo.Path, "read_text", side_effect=[dev(0, 0), dev(3_000_000, 9_000_000)]):
+    info.network("", "down")
+    uhr[0] += 1
+    summe = info.network("", "down").value
+check("alle Schnittstellen zählen nichts doppelt", summe == 3_000_000, str(summe))
+
 print("\nTemperaturfühler")
 info = sysinfo.SystemInfo()
 with mock.patch.object(sysinfo.glob, "glob", return_value=[]):
@@ -238,6 +269,92 @@ check("lange Namen werden auf 15 Zeichen gekürzt", befehle[0][-1] == "signal-de
       str(befehle[0]))
 check("Sonderzeichen werden wörtlich gesucht", befehle[1][-1] == r"c\+\+filt", str(befehle[1]))
 check("weiter mit -x", all("-x" in b for b in befehle))
+
+# ==========================================================================
+print("\nTasten")
+zeit.stop()
+gesendet, fehler, spieler = [], [], {}
+
+
+async def refresh(player=""):
+    return spieler[player]
+
+
+dienste = SimpleNamespace(
+    runtime=SimpleNamespace(_loop=None, request_redraw=lambda *a: None,
+                            publish_plugin_status=lambda *a: None,
+                            notify=lambda *a, **k: fehler.append(a)),
+    input=SimpleNamespace(send_combo=gesendet.append),
+    media=SimpleNamespace(refresh=refresh))
+system = system_plugin.SystemPlugin(SimpleNamespace(id="system"), dienste)
+
+
+def belegung():
+    return SimpleNamespace(scratch={}, key="p:key:0", deck_serial="D", request_redraw=lambda: None,
+                           appearance=SimpleNamespace(label_text=""), setting=lambda n, d=None: d)
+
+
+umschalter = {"combo_a": "ctrl+a", "combo_b": "ctrl+b"}
+for _ in range(3):
+    # Ein neuer Kontext, wie nach einem Seitenwechsel.
+    system._switch_hotkey(umschalter, belegung())
+check("der Umschalter merkt sich seinen Stand über einen Seitenwechsel",
+      gesendet == ["ctrl+b", "ctrl+a", "ctrl+b"], str(gesendet))
+
+from deckswitch.services.media import MediaState  # noqa: E402
+
+spieler.update(a=MediaState(playing=True, title="A"), b=MediaState(title="B"))
+for name in spieler:
+    asyncio.run(system._refresh_media({"player": name}, belegung()))
+check("zwei Player, zwei Zustände",
+      [system.get_state("multimedia", {"player": n}, belegung()) for n in "ab"] == ["playing", "paused"]
+      and system.get_label("multimedia", {"player": "a", "show_title": True}, belegung()) == "A")
+
+system.ddc._available = True
+ausgaben = [antwort(""), antwort(MIT_UNGUELTIGEM), antwort("VCP 10 C 40 100"), antwort("VCP 10 C 60 100")]
+with mock.patch.object(ddc.subprocess, "run", side_effect=ausgaben):
+    asyncio.run(system._prime_displays())
+    leer = system.ddc.known_displays()
+    asyncio.run(system._prime_displays(2))
+check("ein Monitor, der später kommt, wird gefunden",
+      leer == [] and system.ddc.brightness(2) == 60, str(system.ddc.brightness(2)))
+gesucht = []
+system.run_async = lambda coro: gesucht.append(coro) or coro.close()
+kontext = belegung()
+system._display_retry_at = 0
+system.on_tick("display_brightness", {"display": "7"}, kontext)
+system._display_retry_at = time.monotonic() + 60
+system.on_tick("display_brightness", {"display": "7"}, kontext)
+check("gesucht wird von selbst, aber nicht dauernd", len(gesucht) == 1)
+
+print("\nProgramme starten")
+from deckswitch.services import launcher  # noqa: E402
+
+heim = Path(tempfile.mkdtemp())
+werkzeug = heim / "bin" / "tool"
+werkzeug.parent.mkdir()
+werkzeug.write_text('#!/bin/sh\nprintf "%s|%s" "$PWD" "$1" > "$HOME/out"\n')
+werkzeug.chmod(0o755)
+with mock.patch.dict("os.environ", {"HOME": str(heim)}):
+    system._launch({"command": "~/bin/tool '$HOME %n'", "working_dir": "~/bin"})
+    for _ in range(100):
+        if (heim / "out").exists() and (heim / "out").read_text():
+            break
+        time.sleep(0.05)
+check("~ im Programmpfad, Ordner und Angaben kommen unverändert an",
+      (heim / "out").exists() and (heim / "out").read_text() == f"{heim}/bin|$HOME %n",
+      (heim / "out").read_text() if (heim / "out").exists() else "nicht gestartet")
+with mock.patch.object(launcher.shutil, "which", lambda n: f"/usr/bin/{n}"), \
+     mock.patch.object(launcher, "has_user_manager", return_value=True):
+    check("mit systemd in einer eigenen Einheit",
+          launcher.detached_command(["foo", "-x"])[:3] == ["systemd-run", "--user", "--scope"]
+          and launcher.detached_command(["foo", "-x"])[-3:] == ["--", "foo", "-x"])
+with mock.patch.object(launcher, "has_user_manager", return_value=False):
+    check("ohne systemd direkt", launcher.detached_command(["sh"]) == ["sh"])
+nur_lesbar = heim / "kein-programm"
+nur_lesbar.write_text("x")
+system._activate("launch", {"command": str(nur_lesbar)}, belegung())
+check("ein Startfehler wird gemeldet", fehler and fehler[-1][0] == "error", str(fehler))
 
 print()
 if FAILS:

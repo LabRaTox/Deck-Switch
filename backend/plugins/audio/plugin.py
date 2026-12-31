@@ -49,11 +49,11 @@ class AudioPlugin(ActionPlugin):
             step = float(ctx.setting("step", 2))
             self.services.audio.change_volume(_target(settings), delta * step)
         elif action_id == "app_volume":
-            stream = self._find_stream(settings)
-            if stream is None:
-                return
             step = float(ctx.setting("step", 5))
-            self.services.audio.change_stream_volume(stream["index"], delta * step)
+            for stream in self._find_streams(settings):
+                self.services.audio.change_stream_volume(
+                    stream["index"], delta * step, volume=stream["volume"]
+                )
             self._streams = None
         elif action_id == "mic_mute":
             # Auf einem Dial verhält sich Mic-Mute wie ein Mikrofonpegel.
@@ -109,10 +109,14 @@ class AudioPlugin(ActionPlugin):
             # Alle Geräte-Tasten neu zeichnen — der Rahmen wandert.
             self.services.runtime.request_redraw()
         elif action_id == "app_volume":
-            stream = self._find_stream(settings)
-            if stream is not None:
-                audio.toggle_stream_mute(stream["index"])
-                self._streams = None
+            # Alle auf denselben Stand, statt jeden für sich umzuschalten:
+            # Ein Browser hat oft mehrere Streams, die sonst auseinanderlaufen.
+            streams = self._find_streams(settings)
+            stumm = not _alle_stumm(streams)
+            for stream in streams:
+                audio.set_stream_mute(stream["index"], stumm)
+            self._streams = None
+            ctx.request_redraw()
 
     # -- Zustand -----------------------------------------------------------
 
@@ -132,6 +136,8 @@ class AudioPlugin(ActionPlugin):
             return "muted" if audio.get_volume(_target(settings, source=True)).muted else "default"
         if action_id == "output_device":
             return "active" if self._is_active_sink(settings) else "inactive"
+        if action_id == "app_volume":
+            return "muted" if _alle_stumm(self._find_streams(settings)) else "default"
         return None
 
     def get_label(self, action_id, settings, ctx):
@@ -350,22 +356,20 @@ class AudioPlugin(ActionPlugin):
             state = audio.get_volume(_target(settings, source=True))
             return state.volume if state.available else None
         if action_id == "app_volume":
-            stream = self._find_stream(settings)
-            return stream["volume"] if stream else None
+            streams = self._find_streams(settings)
+            return max(s["volume"] for s in streams) if streams else None
         return None
 
-    def _find_stream(self, settings) -> dict | None:
+    def _find_streams(self, settings) -> list[dict]:
+        """Alle Streams der App. Ein Browser hat je Tab einen eigenen."""
         name = (settings.get("app_name") or "").strip().lower()
         if not name:
-            return None
+            return []
         cached = self._streams
         if cached is None or time.monotonic() - cached[0] >= STREAMS_TTL_S:
             cached = (time.monotonic(), self.services.audio.list_streams())
             self._streams = cached
-        for stream in cached[1]:
-            if name in stream["name"].lower():
-                return stream
-        return None
+        return [stream for stream in cached[1] if name in stream["name"].lower()]
 
     def _is_active_sink(self, settings) -> bool:
         sink = settings.get("sink")
@@ -405,6 +409,10 @@ def _preset(settings: dict) -> float:
     except (TypeError, ValueError):
         prozent = 50.0
     return max(0.0, min(1.5, prozent / 100.0))
+
+
+def _alle_stumm(streams: list[dict]) -> bool:
+    return bool(streams) and all(stream["muted"] for stream in streams)
 
 
 def _target(settings: dict, source: bool = False) -> str:

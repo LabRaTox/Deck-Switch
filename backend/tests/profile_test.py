@@ -231,6 +231,20 @@ def main() -> int:
         check("und derselbe Name zweimal auch nicht",
               not deck.switch_profile(config.profiles[erstes.id].name))
 
+        print("\n== Zwei Profile mit demselben Namen ==")
+        from deckswitch.config import DeckBinding, Profile
+        a, b = (Profile(name="Doppelt") for _ in range(2))
+        for p in (a, b):
+            p.root_page()
+            config.profiles[p.id] = p
+        config.decks["FREMD"] = DeckBinding(serial="FREMD", profile_id=a.id)
+        check("per Name kommt nicht das Profil des anderen Decks",
+              deck.switch_profile("doppelt") and deck.binding.profile_id == b.id)
+        check("per Kennung genau das gewünschte",
+              deck.switch_profile(a.id) and deck.binding.profile_id == a.id)
+        deck.switch_profile(erstes.id)
+        del config.decks["FREMD"], config.profiles[a.id], config.profiles[b.id]
+
         print("\n== Löschen ==")
         deck.binding.profile_id = arbeit_id
         code, roh = client.delete(f"/api/profiles/{arbeit_id}")

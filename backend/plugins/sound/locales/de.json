@@ -2,5 +2,6 @@
   "keine_datei": "Keine Audiodatei eingestellt",
   "klaenge_angehalten": "{anzahl} Klang/Klänge angehalten",
   "standardgeraet": "Standardgerät",
-  "status.bereit": "bereit"
+  "status.bereit": "bereit",
+  "wiedergabe_fehlgeschlagen": "{datei} lässt sich nicht abspielen: {grund}"
 }

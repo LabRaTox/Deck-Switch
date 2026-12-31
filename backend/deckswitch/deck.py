@@ -22,6 +22,7 @@ import contextlib
 import dataclasses
 import functools
 import logging
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -116,6 +117,11 @@ def bindungs_key(binding) -> str:
     zu haben — die Runtime braucht es beim Abgleich mit der Konfiguration.
     """
     return binding.serial or PLATZHALTER_KEY
+
+
+#: Hält Layout und Zeichnen eines Schoner-Plugins zusammen, siehe
+#: :meth:`Deck._schoner_bild`.
+_SCHONER_SPERRE = threading.Lock()
 
 
 class Deck:
@@ -1288,6 +1294,9 @@ class Deck:
             # Stürbe die Schleife, gäbe es weder Tick noch Abdunkeln noch
             # Bildschirmschoner mehr, und niemand bekäme es mit.
             try:
+                # Wechselt das System die Zeitzone, sehen ``time.localtime``
+                # und ``datetime.now`` das erst nach diesem Aufruf.
+                time.tzset()
                 await self._tick_once()
             except Exception:
                 log.exception("Tick von '%s' fehlgeschlagen", self.label)
@@ -1423,6 +1432,7 @@ class Deck:
             self.device.info.key_size,
             self.device.info.key_count or 8,
             self.device.info.touchscreen_size,
+            self.device.info.key_columns,
         )
 
         try:
@@ -1495,26 +1505,34 @@ class Deck:
                 self._show_screensaver_frame(frame.keys, frame.strip)
                 await asyncio.sleep(frame.duration_s)
 
+    def _schoner_bild(self, plugin, layout, fit: str, elapsed: float) -> tuple | None:
+        """Lässt ein Plugin zeichnen und zerlegt das Bild. ``None`` = nichts Neues.
+
+        Damit ein Plugin etwas pro Taste zeigen kann, muss es wissen, wo die
+        Schnitte verlaufen. Es gibt nur eine Instanz für alle Decks und die
+        Vorschau, deshalb wird das Layout vor jedem Bild gesetzt und bis zum
+        Ende des Zeichnens festgehalten.
+        """
+        with _SCHONER_SPERRE:
+            plugin.deck_layout = layout
+            image = plugin.render(layout.canvas, elapsed)
+        if image is None:
+            return None
+        return screensaver.split(screensaver.fit(image, layout.canvas, fit), layout)
+
     async def _run_screensaver_plugin(self, plugin, layout, settings, started: float) -> None:
         """Lässt ein Plugin zeichnen — einmalig oder fortlaufend."""
-        # Damit ein Plugin etwas pro Taste zeigen kann, muss es wissen, wo
-        # die Schnitte verlaufen.
-        plugin.deck_layout = layout
         loop = asyncio.get_running_loop()
-
-        def zeichnen(elapsed: float):
-            # Zeichnen und Zerlegen im Executor: ``render`` ist synchroner
-            # Plugin-Code, und ein langsamer Schoner hielte sonst alles an.
-            image = plugin.render(layout.canvas, elapsed)
-            if image is None:
-                return None
-            canvas = screensaver.fit(image, layout.canvas, settings.fit)
-            return screensaver.split(canvas, layout)
 
         while True:
             elapsed = time.monotonic() - started
             try:
-                teile = await loop.run_in_executor(self._bild_executor(), zeichnen, elapsed)
+                # Im Executor: ``render`` ist synchroner Plugin-Code, und ein
+                # langsamer Schoner hielte sonst alles an.
+                teile = await loop.run_in_executor(
+                    self._bild_executor(), self._schoner_bild,
+                    plugin, layout, settings.fit, elapsed,
+                )
             except Exception as exc:
                 self.runtime._record_error(
                     plugin.manifest.id,
@@ -1539,7 +1557,8 @@ class Deck:
             return
         for index, image in enumerate(keys):
             self.device.set_key_image(index, image)
-        self.device.set_touchscreen_image(strip, x=0, y=0)
+        if strip is not None:
+            self.device.set_touchscreen_image(strip, x=0, y=0)
 
     def screensaver_preview(self, source: str, layout) -> Image.Image:
         """Baut ein Vorschaubild, wie der Schoner auf dem Deck ankommt.
@@ -1551,12 +1570,10 @@ class Deck:
         """
         frames, plugin = self.screensaver_source(source, layout)
         if plugin is not None:
-            plugin.deck_layout = layout
-            image = plugin.render(layout.canvas, 0.0)
-            if image is None:
+            teile = self._schoner_bild(plugin, layout, self.settings.screensaver.fit, 0.0)
+            if teile is None:
                 raise ValueError(texte.t("deck.plugin_hat_kein_bild"))
-            canvas = screensaver.fit(image, layout.canvas, self.settings.screensaver.fit)
-            keys, strip = screensaver.split(canvas, layout)
+            keys, strip = teile
         else:
             if not frames:
                 raise ValueError(texte.t("deck.kein_einzelbild_gefunden"))
@@ -1565,6 +1582,8 @@ class Deck:
         preview = Image.new("RGBA", layout.canvas, (0, 0, 0, 255))
         for (x, y, w, h), image in zip(layout.keys, keys):
             preview.paste(image.resize((w, h), Image.LANCZOS), (x, y))
+        if strip is None:
+            return preview
         x, y, w, h = layout.strip
         preview.paste(strip.resize((w, h), Image.LANCZOS), (x, y))
         return preview
@@ -2091,11 +2110,11 @@ class Deck:
 
     @_im_loop
     def switch_profile(self, name: str = "") -> bool:
-        """Auf ein anderes Profil umschalten — nach Namen.
+        """Auf ein anderes Profil umschalten — nach Kennung oder Namen.
 
-        Der Name statt der Kennung, weil das der einzige Bezug ist, den ein
-        Plugin kennt: In seiner Welt heißen Profile so, wie sie in der Liste
-        stehen. Ein leerer Name bedeutet „zurück", wie bei Elgato auch.
+        Die Kennung ist eindeutig. Der Name bleibt möglich, weil ältere
+        Belegungen ihn gespeichert haben; tragen ihn mehrere Profile, gewinnt
+        das für dieses Deck. Leer bedeutet „zurück", wie bei Elgato auch.
         """
         if not name:
             ziel = self._voriges_profil
@@ -2106,12 +2125,7 @@ class Deck:
                 self._voriges_profil = ""
                 return False
         else:
-            gesucht = name.strip().casefold()
-            ziel = next(
-                (p.id for p in self.runtime.config.profiles.values()
-                 if p.name.strip().casefold() == gesucht),
-                "",
-            )
+            ziel = self._finde_profil(name.strip())
             if not ziel or ziel == self.binding.profile_id:
                 return False
 
@@ -2126,6 +2140,27 @@ class Deck:
             ev.EVT_CONFIG_CHANGED, reason="profile_switched", deck=self.key
         )
         return True
+
+    def _finde_profil(self, bezug: str) -> str:
+        profile = self.runtime.config.profiles
+        if bezug in profile:
+            return bezug
+        gesucht = bezug.casefold()
+        treffer = [p for p in profile.values() if p.name.strip().casefold() == gesucht]
+        if not treffer:
+            return ""
+        # Profile gehören keinem Deck. Was dieses gerade zeigt oder zuletzt
+        # zeigte, geht vor, was ein anderes zeigt, kommt zuletzt.
+        fremd = {b.profile_id for b in self.runtime.config.decks.values()
+                 if b is not self.binding}
+        return min(treffer, key=lambda p: (
+            p.id != self.binding.profile_id, p.id != self._voriges_profil, p.id in fremd,
+        )).id
+
+    @property
+    def base_profile_id(self) -> str:
+        """Das von Hand gewählte Profil, auch während ein Fenster eines leiht."""
+        return self._auto_grundprofil or self.binding.profile_id
 
     @_im_loop
     def auto_profil(self, profile_id: str | None) -> bool:
