@@ -39,7 +39,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, texte
 from . import events as ev
-from . import mcp, paths
+from . import api_docs, mcp, paths
 from .config import Config, DeviceSettings, Page, Profile, Slot, TouchWallpaper
 from .plugins import installer
 from .runtime import Runtime
@@ -270,6 +270,7 @@ def create_app(
     dev: bool = False,
 ) -> FastAPI:
     app = FastAPI(title="DECK//SWITCH", version=__version__, docs_url="/api/docs")
+    api_docs.describe(app)
     allowed_origins = _allowed_origins(host, port, dev)
     allowed_hosts = _allowed_hosts(host)
     runtime.update.url = f"http://{host}:{port}"
@@ -413,7 +414,6 @@ def create_app(
         runtime.bus.publish(ev.EVT_DECKS_CHANGED, decks=runtime.decks_payload())
         return {"has_password": gesetzt, "urls": runtime.netz.urls(key)}
 
-    @app.post("/api/decks/{key}/overlay")
     @app.put("/api/network/port")
     async def set_network_port(payload: NetworkPort) -> dict[str, Any]:
         """Ändert den Port, unter dem Netz-Decks erreichbar sind."""
@@ -425,6 +425,7 @@ def create_app(
         runtime.bus.publish(ev.EVT_CONFIG_CHANGED, reason="app_settings")
         return {"port": payload.port, "running": runtime.netz.running}
 
+    @app.post("/api/decks/{key}/overlay")
     async def deck_overlay(key: str, payload: OverlayToggle) -> dict[str, Any]:
         """Zeigt das Overlay, versteckt es oder schaltet um."""
         deck = runtime.decks.get(key)
@@ -1446,7 +1447,7 @@ def create_app(
             return JSONResponse(antwort, status_code=400)
         return JSONResponse(antwort)
 
-    @app.api_route(mcp.PFAD, methods=["GET", "DELETE"])
+    @app.api_route(mcp.PFAD, methods=["GET", "DELETE"], include_in_schema=False)
     async def mcp_sonst() -> Response:
         # Kein Ereignisstrom und keine Sitzungen, die sich beenden ließen.
         return Response(status_code=405, headers={"Allow": "POST"})

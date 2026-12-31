@@ -211,7 +211,7 @@ async def _start_tray(runtime: Runtime, url: str, stopping: asyncio.Event):
 def main() -> int:
     parser = argparse.ArgumentParser(prog="deckswitch", description=__doc__)
     parser.add_argument("--host", help="Bind-Adresse (Standard: 127.0.0.1)")
-    parser.add_argument("--port", type=int, help="Port (Standard: 8765)")
+    parser.add_argument("--port", type=int, help="Port (Standard: 8770)")
     parser.add_argument("--config", help="Abweichender Pfad zur config.json")
     parser.add_argument(
         "--no-tray", action="store_true", help="Kein Symbol im Systemabschnitt"

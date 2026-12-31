@@ -15,6 +15,8 @@
 
 ### Changed
 
+- The interface description at `/api/docs` is in English, sorted by topic and has
+  a text for every endpoint
 - The interface opens in its own window only. `http://127.0.0.1:8770` no longer
   shows it in a browser. The network deck still works in the browser
 - The packages for Arch, Debian and Ubuntu start DECK//SWITCH at login from the
