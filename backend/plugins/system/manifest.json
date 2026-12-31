@@ -313,8 +313,8 @@
             }
           ],
           "help": {
-            "de": "GPU-Werte kommen von nvidia-smi und stehen nur mit NVIDIA-Karte zur Verfügung.",
-            "en": "GPU values come from nvidia-smi and need an NVIDIA card."
+            "de": "GPU-Werte gibt es für NVIDIA (über nvidia-smi) und AMD (Treiber amdgpu). Grafik von Intel wird nicht gemessen.",
+            "en": "GPU values are available for NVIDIA (through nvidia-smi) and AMD (amdgpu driver). Intel graphics are not measured."
           }
         },
         {

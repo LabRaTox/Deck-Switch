@@ -248,9 +248,10 @@ the origin of the request and not the content.
   permits DDC/CI, and many have to be unlocked in the on-screen menu first.
   On top of that `ddcutil` is slow by nature, so the app keeps the value
   locally and only writes it debounced.
-* **GPU readings with NVIDIA only.** They come from `nvidia-smi`. For AMD
-  cards `/sys/class/drm/…/device/hwmon` would be the way, but that is not
-  built.
+* **GPU readings with NVIDIA and AMD only.** They come from `nvidia-smi` or
+  from the `amdgpu` driver through `/sys/class/drm`. With the NVIDIA driver
+  loaded its card counts, otherwise the AMD card with the most memory. Intel
+  graphics are not measured.
 
 ## Built on
 

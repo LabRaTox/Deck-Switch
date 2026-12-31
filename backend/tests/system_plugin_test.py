@@ -16,6 +16,7 @@ _wache.sichere_umgebung()
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -99,6 +100,11 @@ uhr = [1000.0]
 zeit = mock.patch.object(sysinfo.time, "monotonic", lambda: uhr[0])
 zeit.start()
 
+# Eigene Bäume, damit die Grafikkarten dieses Rechners nicht mitreden.
+baum = Path(tempfile.mkdtemp())
+sysinfo.DRM = baum / "drm"
+sysinfo.NVIDIA_GPUS = baum / "nvidia"
+
 info = sysinfo.SystemInfo()
 with mock.patch.object(sysinfo.subprocess, "run",
                        side_effect=subprocess.TimeoutExpired("nvidia-smi", 4)):
@@ -141,6 +147,47 @@ with mock.patch.object(sysinfo.subprocess, "run", side_effect=FileNotFoundError(
     info.gpu("temperature")
 check("ohne nvidia-smi gilt die lange Pause",
       info._gpu_retry_at - uhr[0] >= sysinfo.GPU_RETRY_MAX_S, str(info._gpu_retry_at - uhr[0]))
+
+print("\nAMD graphics")
+
+
+def put(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{text}\n")
+
+
+def amd_card(name, busy, used, total, temp):
+    device = sysinfo.DRM / name / "device"
+    put(device / "vendor", "0x1002")
+    put(device / "gpu_busy_percent", busy)
+    put(device / "mem_info_vram_used", used * 1024**2)
+    put(device / "mem_info_vram_total", total * 1024**2)
+    put(device / "hwmon/hwmon4/temp1_input", temp * 1000)
+    return device
+
+
+amd_card("card0", 3, 100, 512, 40)
+big = amd_card("card1", 42, 2048, 8192, 61)
+(sysinfo.DRM / "card1-DP-1").mkdir()
+with mock.patch.object(sysinfo.subprocess, "run", side_effect=FileNotFoundError("nvidia-smi")) as run:
+    info = sysinfo.SystemInfo()
+    got = [info.gpu(f).text for f in ("utilization", "temperature", "memory")]
+    check("the card with the most memory counts", got == ["42 %", "61 °C", "2.0 GB"], str(got))
+    check("the memory bar", info.gpu("memory").fraction == 0.25)
+    check("nvidia-smi is not asked", not run.called)
+    (big / "gpu_busy_percent").write_text("")
+    uhr[0] += sysinfo.GPU_TTL_S + 1
+    check("one unreadable value leaves the others", info.gpu("utilization").text == "---"
+          and info.gpu("temperature").text == "61 °C")
+    put(big / "power/runtime_status", "suspended")
+    uhr[0] += sysinfo.GPU_TTL_S + 1
+    check("a sleeping card is left alone", info.gpu("temperature").text == "---")
+    put(big / "power/runtime_status", "active")
+(sysinfo.NVIDIA_GPUS / "0000:01:00.0").mkdir(parents=True)
+with mock.patch.object(sysinfo.subprocess, "run", return_value=antwort("7, 50, 1024, 4096")):
+    check("with the NVIDIA driver its card counts", sysinfo.SystemInfo().gpu("utilization").text == "7 %")
+with mock.patch.object(sysinfo.subprocess, "run", side_effect=subprocess.TimeoutExpired("nvidia-smi", 4)):
+    check("also while nvidia-smi fails", sysinfo.SystemInfo().gpu("temperature").text == "---")
 
 print("\nDatenträger")
 info = sysinfo.SystemInfo()

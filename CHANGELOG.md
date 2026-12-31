@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### New
+
+- **System tiles measure AMD graphics cards**: usage, temperature and memory,
+  read from the `amdgpu` driver. With the NVIDIA driver loaded the NVIDIA card
+  counts as before
+
 ### Fixed
 
 - Downloads on a plugin's page count every version. The number was that of the

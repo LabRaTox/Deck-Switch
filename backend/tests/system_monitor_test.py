@@ -88,7 +88,17 @@ class Computer:
         write(card / "gpu_busy_percent", "42\n")
         write(card / "mem_info_vram_used", str(2 * 1024**3))
         write(card / "mem_info_vram_total", str(8 * 1024**3))
-        write(card / "hwmon/hwmon9/temp1_input", "61000\n")
+        write(card / "device", "0x744c\n")
+        write(card / "revision", "0xc8\n")
+        for name, text in {
+            "temp1_input": 61000, "temp1_label": "edge", "temp2_input": 74000, "temp2_label": "junction",
+            "temp3_input": 68000, "temp3_label": "mem", "power1_average": 210_000_000,
+            "freq1_input": 2_400_000_000, "freq1_label": "sclk", "freq2_input": 1_250_000_000,
+            "freq2_label": "mclk", "pwm1": 102, "pwm1_max": 255, "fan1_input": 1500,
+        }.items():
+            write(card / "hwmon/hwmon9" / name, f"{text}\n")
+        write(self.root / "amdgpu.ids", "# List\n1.0.0\n744C,\tCC,\tAMD Radeon RX 7900 XT\n"
+                                        "744C,\tC8,\tAMD Radeon RX 7900 XTX\n")
         (self.sys / "class/drm/card1").mkdir(parents=True)
         (self.sys / "class/drm/card1/device").symlink_to(card)
 
@@ -107,7 +117,7 @@ class Computer:
               " 7 0 loop0 1 0 99999 0 1 0 99999 0 0 99999 0\n")
 
     def sensors(self):
-        reader = gpu.GpuReader(self.sys / "class/drm", self.pci)
+        reader = gpu.GpuReader(self.sys / "class/drm", self.pci, self.root / "amdgpu.ids")
         return sensors.Sensors(self.proc, self.sys, reader, self.clock)
 
 
@@ -148,7 +158,29 @@ def test_sensors():
     s.begin_round()
     check("AMD usage and temperature", s.read("gpu:").value == 42 and s.read("gpu:").extra["temp"] == 61)
     check("AMD memory", close(s.read("vram:").value, 25))
-    write(pc.pci / "0000:03:00.0/power/runtime_status", "suspended\n")
+    card = pc.pci / "0000:03:00.0"
+    own = lambda name: s.read(f"sensor:gpu@0000:03:00.0/{name}")
+    names = ("power", "fan", "clock", "hotspot", "vram_temp", "vram_clock")
+    check("AMD single readings", [(own(n).value, own(n).unit) for n in names]
+          == [(210, "watt"), (40, "percent"), (2400, "mhz"), (74, "temp"), (68, "temp"), (1250, "mhz")],
+          str([own(n) for n in names]))
+    check("all of them are offered", [k for k, _, _ in s.list_sensors() if k.startswith("gpu@")]
+          == [f"gpu@0000:03:00.0/{n}" for n in names])
+    check("the product name needs the right revision", s.gpus()[0].name == "AMD Radeon RX 7900 XTX",
+          s.gpus()[0].name)
+    write(card / "hwmon/hwmon9/fan1_input", "0\n")
+    s.begin_round()
+    check("a stopped fan is at 0 %", own("fan").value == 0)
+    for name in ("pwm1", "pwm1_max", "fan1_input", "temp2_label", "temp3_label", "freq2_label", "power1_average"):
+        (card / "hwmon/hwmon9" / name).unlink()
+    write(card / "hwmon/hwmon9/power1_input", "20000000\n")
+    write(card / "revision", "0xff\n")
+    pc.clock.now += 60
+    s.begin_round()
+    check("graphics in the processor offer only what they have",
+          s.gpus()[0].sensors == ("power", "clock") and own("power").value == 20 and not own("fan").ok)
+    check("an unknown card goes by its address", s.gpus()[0].name == "AMD (0000:03:00.0)")
+    write(card / "power/runtime_status", "suspended\n")
     s.begin_round()
     check("a sleeping card is left alone", s.read("gpu:").reason == "asleep")
     check("a card that is gone gives no reading", not s.read("gpu:0000:99:00.0").ok)

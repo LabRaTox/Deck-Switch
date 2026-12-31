@@ -256,8 +256,10 @@ Herkunft der Anfrage und nicht der Inhalt.
   das DDC/CI zulässt, und viele muss man dafür erst im Bildschirmmenü
   freischalten. Außerdem ist `ddcutil` von Natur aus langsam. Deshalb führt
   die App den Wert lokal und schreibt ihn nur entprellt.
-* **GPU-Werte nur mit NVIDIA.** Sie kommen aus `nvidia-smi`. Für AMD-Karten
-  wäre `/sys/class/drm/…/device/hwmon` der Weg, das ist aber nicht gebaut.
+* **GPU-Werte nur mit NVIDIA und AMD.** Sie kommen aus `nvidia-smi` oder vom
+  Treiber `amdgpu` über `/sys/class/drm`. Ist der NVIDIA-Treiber geladen, zählt
+  dessen Karte, sonst die AMD-Karte mit dem meisten Speicher. Grafik von Intel
+  wird nicht gemessen.
 
 ## Aufgebaut auf
 

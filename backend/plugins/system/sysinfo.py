@@ -48,6 +48,11 @@ RATE_MIN_S = 0.5
 #: hwmon-Treiber, die die CPU-Temperatur liefern — in dieser Reihenfolge.
 CPU_TEMP_DRIVERS = ("k10temp", "coretemp", "zenpower", "cpu_thermal")
 
+DRM = Path("/sys/class/drm")
+#: Hier steht je Karte ein Ordner, solange der NVIDIA-Treiber geladen ist.
+NVIDIA_GPUS = Path("/proc/driver/nvidia/gpus")
+AMD_VENDOR = "0x1002"
+
 
 @dataclass
 class Reading:
@@ -162,7 +167,7 @@ class SystemInfo:
     # -- GPU ---------------------------------------------------------------
 
     def gpu(self, field_name: str) -> Reading:
-        """``utilization``, ``temperature`` oder ``memory`` der NVIDIA-GPU."""
+        """``utilization``, ``temperature`` oder ``memory`` der Grafikkarte."""
         values = self._gpu_values()
         if not values:
             return Reading(0.0, None, "---", available=False)
@@ -193,6 +198,17 @@ class SystemInfo:
         now = time.monotonic()
         if self._gpu and now - self._gpu_at < GPU_TTL_S:
             return self._gpu
+
+        # Mit geladenem NVIDIA-Treiber zählt nur dessen Karte. Sonst spränge
+        # die Kachel bei einem Aussetzer von nvidia-smi auf die Grafik im
+        # Prozessor um.
+        if not any(NVIDIA_GPUS.glob("*")):
+            card = find_amd_card()
+            if card is not None:
+                self._gpu = read_amd_card(card)
+                self._gpu_at = now
+                return self._gpu
+
         if now < self._gpu_retry_at:
             return {}
 
@@ -362,6 +378,47 @@ class SystemInfo:
 
 def _t(schluessel: str, **werte) -> str:
     return plugin_text(Path(__file__).resolve().parent, "system", schluessel, werte)
+
+
+def _read_int(path: Path) -> int | None:
+    try:
+        return int(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def find_amd_card() -> Path | None:
+    """Die AMD-Karte mit dem meisten Speicher, gemessen über ``amdgpu``."""
+    cards = []
+    for vendor in DRM.glob("card*/device/vendor"):
+        device = vendor.parent
+        try:
+            if vendor.read_text().strip() != AMD_VENDOR:
+                continue
+        except OSError:
+            continue
+        if (device / "gpu_busy_percent").exists():
+            cards.append((_read_int(device / "mem_info_vram_total") or 0, device))
+    return max(cards, default=(0, None))[1]
+
+
+def read_amd_card(device: Path) -> dict[str, float]:
+    """Messwerte unter denselben Namen wie bei ``nvidia-smi``, Speicher in MiB."""
+    try:
+        # Schläft die Karte (Laptop mit zwei Grafikchips), würde das Lesen
+        # sie wecken.
+        if (device / "power" / "runtime_status").read_text().strip() == "suspended":
+            return {}
+    except OSError:
+        pass
+    raw = {
+        "utilization.gpu": (_read_int(device / "gpu_busy_percent"), 1),
+        "memory.used": (_read_int(device / "mem_info_vram_used"), 1024**2),
+        "memory.total": (_read_int(device / "mem_info_vram_total"), 1024**2),
+    }
+    for path in device.glob("hwmon/hwmon*/temp1_input"):
+        raw["temperature.gpu"] = (_read_int(path), 1000)
+    return {name: value / divisor for name, (value, divisor) in raw.items() if value is not None}
 
 
 def parse_gpu_line(fields: list[str], line: str) -> dict[str, float]:
