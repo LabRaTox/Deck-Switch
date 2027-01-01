@@ -93,6 +93,7 @@ class Handler(BaseHTTPRequestHandler):
             "methode": methode,
             "pfad": pfad.replace("/helix", "", 1).replace("/id", "", 1),
             "abfrage": dict(urllib.parse.parse_qsl(abfrage)),
+            "query": urllib.parse.parse_qs(abfrage),
             "rumpf": rumpf,
             "client_id": self.headers.get("Client-Id"),
             "auth": self.headers.get("Authorization"),
@@ -102,13 +103,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802 — Name gibt die Bibliothek vor
         eintrag = self._merke("GET")
-        self._antworte(ANTWORTEN.get(eintrag["pfad"], {"data": []}),
-                       FEHLERCODE.get(eintrag["pfad"], 200))
+        antwort = ANTWORTEN.get(eintrag["pfad"], {"data": []})
+        if callable(antwort):
+            antwort = antwort(eintrag)
+        self._antworte(antwort, FEHLERCODE.get(eintrag["pfad"], 200))
 
     def do_POST(self):  # noqa: N802
         eintrag = self._merke("POST")
         code = FEHLERCODE.get(eintrag["pfad"])
-        self._antworte(ANTWORTEN.get(eintrag["pfad"], {"data": []}), code or 200)
+        antwort = ANTWORTEN.get(eintrag["pfad"], {"data": []})
+        if callable(antwort):
+            antwort, code = antwort(eintrag)
+        self._antworte(antwort, code or 200)
 
     def do_PATCH(self):  # noqa: N802
         eintrag = self._merke("PATCH")
@@ -170,6 +176,352 @@ def ctx_for(action, settings, *, index=0, input_type="key"):
         size=(120, 120) if input_type == "key" else (200, 100),
         services=services, slot=slot,
     )
+
+
+# --------------------------------------------------------------------------
+# Mentions and other people's channels
+# --------------------------------------------------------------------------
+
+class FakeEventSub:
+    """A WebSocket server that speaks Twitch's EventSub messages."""
+
+    def __init__(self):
+        self.port = freier_port()
+        self.sockets = []
+        self.keepalive = 10
+        self._number = 0
+
+    async def start(self):
+        from websockets.asyncio.server import serve
+        self._server = await serve(self._serve, "127.0.0.1", self.port)
+
+    async def stop(self):
+        self._server.close()
+        await self._server.wait_closed()
+
+    @property
+    def url(self):
+        return f"ws://127.0.0.1:{self.port}/ws"
+
+    async def _serve(self, ws):
+        self.sockets.append(ws)
+        await self.send(ws, "session_welcome", {"session": {
+            "id": f"session-{len(self.sockets)}", "status": "connected",
+            "keepalive_timeout_seconds": self.keepalive, "reconnect_url": None}})
+        await ws.wait_closed()
+
+    async def send(self, ws, kind, payload, message_id=None):
+        self._number += 1
+        meta = {"message_id": message_id or f"m{self._number}", "message_type": kind}
+        if kind == "notification":
+            meta["subscription_type"] = "channel.chat.message"
+        await ws.send(json.dumps({"metadata": meta, "payload": payload}))
+
+    async def chat(self, text, *, sender=("7", "Zuschauer"), channel="labratox",
+                   mentions="", reply="", message_id=None, ws=None):
+        fragment = {"type": "text", "text": text, "mention": None}
+        if mentions:
+            fragment = {"type": "mention", "text": text, "mention": {"user_id": mentions}}
+        await self.send(ws or self.sockets[-1], "notification", {"event": {
+            "broadcaster_user_login": channel, "chatter_user_id": sender[0],
+            "chatter_user_name": sender[1], "message_id": "x",
+            "message": {"text": text, "fragments": [fragment]},
+            "reply": {"parent_user_id": reply} if reply else None,
+        }}, message_id)
+
+
+async def until(condition, seconds=6.0):
+    end = asyncio.get_running_loop().time() + seconds
+    while asyncio.get_running_loop().time() < end:
+        if condition():
+            return True
+        await asyncio.sleep(0.03)
+    return bool(condition())
+
+
+USERS = {"labratox": "42", "friend": "99", "other": "77"}
+
+
+def _users(entry):
+    login = entry["abfrage"].get("login") or "labratox"
+    if login not in USERS:
+        return {"data": []}
+    return {"data": [{"id": USERS[login], "login": login, "display_name": login.title()}]}
+
+
+async def check_watching() -> None:
+    events = nachbar(twitchmod, "chat_events")
+    hub = FakeEventSub()
+    await hub.start()
+    events.WS_URL = hub.url
+    events.CHECK_S = 0.05
+    events.BACKOFF_MIN_S = 0.05
+    banned = set()
+
+    def subscribe(entry):
+        channel = entry["rumpf"]["condition"]["broadcaster_user_id"]
+        if channel in banned:
+            return {"status": 403, "message": "subscription missing proper authorization"}, 403
+        return {"data": [{"id": f"sub-{channel}"}]}, 202
+
+    ANTWORTEN["/users"] = _users
+    ANTWORTEN["/eventsub/subscriptions"] = subscribe
+
+    page = next(iter(next(iter(config.profiles.values())).pages.values()))
+    page.keys.clear()
+    plugin = twitchmod.TwitchPlugin(manifest, services)
+    plugin.api.client_id = "pruef-client"
+    opened = []
+    real_open, twitchmod._oeffne = twitchmod._oeffne, opened.append
+    plugin.run_async = lambda coro: asyncio.ensure_future(coro)
+    messages = []
+    plugin.notify_error = messages.append
+    old = {"access_token": "old", "refresh_token": "r", "laeuft_ab": 9e12,
+           "login": "labratox", "anzeigename": "LabRaTox", "benutzer_id": "42"}
+    try:
+        print("\n== A sign-in from an earlier version ==")
+        page.keys["0"] = Slot(plugin_id="twitch", action_id="mention", settings={})
+        twitchmod._schreib_token(old)
+        ANTWORTEN["/validate"] = {"scopes": ["channel:manage:broadcast"], "user_id": "42"}
+        PROTOKOLL.clear()
+        await plugin.setup()
+        tile = ctx_for("mention", {})
+        await until(lambda: plugin.api.anmeldung.scopes is not None)
+        check("the token is validated at start",
+              letzte("GET", "/validate")["auth"] == "OAuth old", str(letzte("GET", "/validate")))
+        check("the tile asks to connect again",
+              plugin.get_label("mention", {}, tile) == "neu verbinden",
+              str(plugin.get_label("mention", {}, tile)))
+        check("the card says so too", "neu verbinden" in plugin.get_status()["detail"])
+        await asyncio.sleep(0.3)
+        check("no chat connection without the permission", not hub.sockets)
+        check("a token with unchanged rights is not replaced",
+              letzte("POST", "/token") is None)
+
+        ctx = ctx_for("followed_live", {})
+        await plugin.on_tick("followed_live", {}, ctx)
+        await asyncio.sleep(0.1)
+        check("followed channels are not requested either",
+              letzte("GET", "/streams/followed") is None)
+
+        print("\n== Mentions arrive ==")
+        plugin.api.anmeldung.scopes = list(apimod.SCOPES)
+        check("the watcher subscribes", await until(lambda: plugin._watcher.watching))
+        entry = letzte("POST", "/eventsub/subscriptions")["rumpf"]
+        check("with channel, reader and session",
+              entry["type"] == "channel.chat.message" and entry["version"] == "1"
+              and entry["condition"] == {"broadcaster_user_id": "42", "user_id": "42"}
+              and entry["transport"] == {"method": "websocket", "session_id": "session-1"},
+              json.dumps(entry))
+        check("quiet at first", plugin.get_state("mention", {}, tile) == "quiet"
+              and plugin.get_label("mention", {}, tile) is None)
+
+        await hub.chat("hello everyone")
+        await hub.chat("labratoxisch is a word")
+        await hub.chat("I am LabRaTox", sender=("42", "LabRaTox"))
+        await hub.chat("@LabRaTox hi", mentions="42", message_id="same")
+        await hub.chat("@LabRaTox hi", mentions="42", message_id="same")
+        check("a mention is noticed",
+              await until(lambda: plugin.get_state("mention", {}, tile) == "new"))
+        check("the label names the sender",
+              plugin.get_label("mention", {}, tile) == "Zuschauer",
+              str(plugin.mentions))
+        await hub.chat("hey labratox!", sender=("8", "Gast"))
+        await hub.chat("yes", sender=("9", "Dritte"), reply="42")
+        check("plain name and reply count, other messages and repeats do not",
+              await until(lambda: plugin.mentions["labratox"][0] == 3)
+              and plugin.get_label("mention", {}, tile) == "3 · Dritte", str(plugin.mentions))
+
+        me = ("42", "LabRaTox")
+        await hub.chat("@LabRaTox reply", sender=me, mentions="42", reply="42")
+        await hub.chat("@LabRaTox test", sender=me)
+        check("an own message counts with an @, but not as a reply",
+              await until(lambda: plugin.mentions["labratox"][0] == 4)
+              and plugin.mentions["labratox"][1].text == "@LabRaTox test", str(plugin.mentions))
+
+        print("\n== Flashing and pressing ==")
+        seen = []
+        for _ in range(4):
+            await plugin.on_tick("mention", {}, tile)
+            seen.append(bool(tile.scratch.get("flash")))
+        check("it flashes every second", seen == [True, False, True, False], str(seen))
+        await plugin.on_tick("mention", {}, tile)
+        bright = plugin.render("mention", {}, tile).tobytes()
+        await plugin.on_tick("mention", {}, tile)
+        check("and the picture changes", bright != plugin.render("mention", {}, tile).tobytes())
+        check("not when switched off", not plugin._flashing({"flash": "off"}))
+        check("ten seconds are over at some point", plugin._flashing({"flash": "short"}))
+        count, last, _ = plugin.mentions["labratox"]
+        plugin.mentions["labratox"] = (count, last, -1e6)
+        check("then it only shows", not plugin._flashing({"flash": "short"})
+              and plugin.get_state("mention", {}, tile) == "new")
+        await plugin.on_key_down("mention", {}, tile)
+        check("a press resets it", plugin.get_state("mention", {}, tile) == "quiet"
+              and not opened)
+        await plugin.on_key_down("mention", {"open_chat": True}, tile)
+        check("and opens the chat if wanted",
+              opened == ["https://www.twitch.tv/popout/labratox/chat"], str(opened))
+
+        print("\n== Twitch moves the connection ==")
+        posts = sum(e["pfad"] == "/eventsub/subscriptions" for e in PROTOKOLL)
+        first = hub.sockets[-1]
+        await hub.send(first, "session_reconnect", {"session": {
+            "id": "session-1", "status": "reconnecting", "reconnect_url": hub.url}})
+        await hub.chat("@LabRaTox late", mentions="42", ws=first)
+        check("a new connection replaces the old one",
+              await until(lambda: len(hub.sockets) == 2 and first.state.name == "CLOSED"))
+        check("messages on the old one are not lost",
+              await until(lambda: "labratox" in plugin.mentions))
+        await hub.chat("@LabRaTox new", mentions="42")
+        check("messages on the new one arrive",
+              await until(lambda: plugin.mentions["labratox"][0] == 2), str(plugin.mentions))
+        check("without subscribing again",
+              posts == sum(e["pfad"] == "/eventsub/subscriptions" for e in PROTOKOLL))
+
+        print("\n== Connection lost or silent ==")
+        hub.keepalive = 0.1
+        events.KEEPALIVE_GRACE_S = 0.3
+        await hub.sockets[-1].close()
+        check("it reconnects and subscribes again",
+              await until(lambda: len(hub.sockets) == 3 and plugin._watcher.watching))
+        check("silence counts as lost", await until(lambda: len(hub.sockets) >= 4))
+        hub.keepalive, events.KEEPALIVE_GRACE_S = 10, 5.0
+        await hub.sockets[-1].close()
+        count = len(hub.sockets)
+        await until(lambda: len(hub.sockets) > count and plugin._watcher.watching)
+
+        print("\n== Other channels, on any page ==")
+        page.keys["1"] = Slot(
+            plugin_id="page", action_id="x",
+            long_press=Slot(plugin_id="twitch", action_id="mention",
+                            settings={"channel": "https://www.twitch.tv/Friend"}))
+        check("a channel on a long press is watched",
+              await until(lambda: plugin._watcher.watching == {"labratox", "friend"}),
+              str(plugin._watcher.watching))
+        plugin.mentions.clear()
+        await hub.chat("@LabRaTox", mentions="42", channel="friend")
+        await until(lambda: plugin.mentions)
+        check("mentions are kept per channel", set(plugin.mentions) == {"friend"},
+              str(plugin.mentions))
+        banned.add("77")
+        page.keys["1"].long_press.settings["channel"] = "other"
+        check("a removed channel is unsubscribed",
+              await until(lambda: letzte("DELETE", "/eventsub/subscriptions") is not None)
+              and letzte("DELETE", "/eventsub/subscriptions")["abfrage"]["id"] == "sub-99")
+        check("a closed chat shows on its tile only",
+              await until(lambda: "other" in plugin._watcher.errors)
+              and plugin.get_label("mention", {"channel": "other"}, tile) == "kein Zugriff"
+              and plugin._watcher.watching == {"labratox"} and not messages,
+              f"{plugin._watcher.errors} {messages}")
+        count = len(PROTOKOLL)
+        await asyncio.sleep(0.4)
+        check("and is not asked for again at once", len(PROTOKOLL) == count)
+        page.keys.clear()
+        check("without tiles the connection closes",
+              await until(lambda: hub.sockets[-1].state.name == "CLOSED"))
+
+        print("\n== Channel live ==")
+        streams = [{"user_login": "friend", "user_name": "Friend", "viewer_count": 1234,
+                    "game_name": "Just Chatting"}]
+        ANTWORTEN["/streams"] = lambda entry: {"data": [
+            s for s in streams if s["user_login"] in entry["query"].get("user_login", [])]}
+        check("names and addresses lead to the login",
+              [twitchmod.channel_login(x) for x in
+               (" @Friend ", "twitch.tv/Friend", "https://m.twitch.tv/friend/videos?x=1",
+                "https://www.twitch.tv/popout/friend/chat", "two words", "")]
+              == ["friend"] * 4 + ["", ""])
+        PROTOKOLL.clear()
+        live = ctx_for("channel_live", {"channel": "Friend"})
+        off = ctx_for("channel_live", {"channel": "other"}, index=1)
+        bad = ctx_for("channel_live", {"channel": "nobody"}, index=2)
+        plugin._channels_at = float("-inf")
+        for c in (live, off, bad):
+            plugin._want_channels("channel_live", c.settings)
+        check("the answer arrives", await until(lambda: "friend" in plugin.channels))
+        plugin._channels_at = float("-inf")
+        for c in (live, off, bad):
+            await plugin.on_tick("channel_live", c.settings, c)
+        await until(lambda: not plugin._channels_busy)
+        check("live, offline and unknown are told apart",
+              plugin.channels == {"friend": streams[0], "other": None}
+              and set(plugin.channel_errors) == {"nobody"},
+              f"{plugin.channels} {plugin.channel_errors}")
+        check("one request covers all channels",
+              letzte("GET", "/streams")["query"]["user_login"] == ["friend", "other"],
+              str(letzte("GET", "/streams")))
+        count = len(PROTOKOLL)
+        for _ in range(3):
+            for c in (live, off, bad):
+                await plugin.on_tick("channel_live", c.settings, c)
+        await asyncio.sleep(0.1)
+        check("ticks do not ask again within a minute", len(PROTOKOLL) == count)
+        for c in (live, off, bad):
+            for kind in ("key", "dial"):
+                c.input_type, c.size = kind, (120, 120) if kind == "key" else (200, 100)
+                check(f"{c.settings['channel']} draws as {kind}",
+                      plugin.render("channel_live", c.settings, c).size == c.size)
+        opened.clear()
+        await plugin.on_key_down("channel_live", live.settings, live)
+        check("a press opens the channel", opened == ["https://www.twitch.tv/friend"], str(opened))
+
+        print("\n== Followed channels ==")
+        followed = [{"user_login": f"c{i}", "user_name": f"C{i}", "viewer_count": i,
+                     "game_name": "Chess"} for i in range(1, 4)]
+        ANTWORTEN["/streams/followed"] = lambda entry: (
+            {"data": followed[2:], "pagination": {}} if entry["abfrage"].get("after")
+            else {"data": followed[:2], "pagination": {"cursor": "next"}})
+        dial = ctx_for("followed_live", {}, input_type="dial")
+        plugin._channels_at = float("-inf")
+        await plugin.on_tick("followed_live", {}, dial)
+        check("all pages are read", await until(lambda: plugin.followed)
+              and [s["user_login"] for s in plugin.followed] == ["c3", "c2", "c1"],
+              str(plugin.followed))
+        await plugin.on_dial_rotate("followed_live", {}, 1, dial)
+        check("turning goes to the next one", plugin._selected(dial)[1]["user_login"] == "c2")
+        plugin.followed = [{"user_login": "big", "viewer_count": 999}, *plugin.followed]
+        check("and stays on it when the order changes",
+              plugin._selected(dial)[1]["user_login"] == "c2")
+        opened.clear()
+        await plugin.on_dial_push("followed_live", {}, dial)
+        key = ctx_for("followed_live", {})
+        await plugin.on_key_down("followed_live", {}, key)
+        check("the dial opens the channel, the key the overview",
+              opened == ["https://www.twitch.tv/c2", twitchmod.FOLLOWING_URL], str(opened))
+        for c in (dial, key):
+            check(f"draws as {c.input_type}",
+                  plugin.render("followed_live", {}, c).size == c.size)
+
+        print("\n== Twitch is down ==")
+        FEHLERCODE["/streams/followed"] = 500
+        for _ in range(2):
+            await plugin.on_tick("followed_live", {}, dial)
+            plugin._channels_at = float("-inf")
+            await plugin._fetch_channels()
+        check("the error is reported once", len(messages) == 1, str(messages))
+        check("recent values stay", plugin.followed is not None)
+        plugin._channels_ok_at = float("-inf")
+        await plugin._fetch_channels()
+        check("old ones do not", plugin.followed is None and plugin.channels == {})
+        FEHLERCODE.clear()
+
+        print("\n== An expired token is renewed on validation ==")
+        ANTWORTEN["/token"] = {"access_token": "fresh", "refresh_token": "r2",
+                               "expires_in": 14000, "scope": ["user:read:chat"]}
+        FEHLERCODE["/validate"] = 401
+        plugin._validated = float("-inf")
+        await plugin._validate_if_due()
+        saved = json.loads(twitchmod.TOKEN_DATEI.read_text())
+        check("token and rights are stored",
+              saved["access_token"] == "fresh" and saved["scopes"] == ["user:read:chat"],
+              str({k: saved[k] for k in ("access_token", "scopes")}))
+        FEHLERCODE.clear()
+        PROTOKOLL.clear()
+        await plugin._validate_if_due()
+        check("and not checked again within the hour", not PROTOKOLL)
+    finally:
+        twitchmod._oeffne = real_open
+        await plugin.teardown()
+        await hub.stop()
 
 
 async def main() -> int:
@@ -530,6 +882,8 @@ async def main() -> int:
               json.dumps([e["pfad"] for e in PROTOKOLL]))
         bild = plugin.render("followers", {}, ctx_for("followers", {}))
         check("gezeichnet wird trotzdem", bild.size == (120, 120))
+        FEHLERCODE.clear()
+        await check_watching()
     finally:
         await plugin.teardown()
         server.shutdown()

@@ -13,6 +13,10 @@ import { openUrl } from "@tauri-apps/plugin-opener";
  * Downloads), bleibt, wie es ist. Im gewöhnlichen Browser, etwa beim
  * Entwickeln mit Vite, tut der Handler nichts — dort gehen solche Links
  * ohnehin auf.
+ *
+ * Gelauscht wird in der Capture-Phase: Dialoge halten Klicks auf, damit ein
+ * Klick im Dialog ihn nicht schließt. Beim Hochsteigen käme von einem Link
+ * darin hier nichts mehr an.
  */
 export function leiteLinksNachAussen(): void {
   if (!isTauri()) return;
@@ -27,5 +31,5 @@ export function leiteLinksNachAussen(): void {
     void openUrl(ziel.href).catch((fehler) => {
       console.error("Link ließ sich nicht öffnen:", ziel.href, fehler);
     });
-  });
+  }, { capture: true });
 }

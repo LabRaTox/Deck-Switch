@@ -335,11 +335,111 @@ def ton_und_rahmen() -> None:
     check("und der Rahmen wechselt von Sekunde zu Sekunde", bilder[0] != bilder[1])
 
 
+def pomodoro_phases() -> None:
+    print("\n== Pomodoro ==")
+    plugin, _, dienste = neues_plugin()
+    klang = dienste.sound
+    plan = {"work": "25:00", "short_break": "5:00", "long_break": "15:00", "rounds": 2}
+    slot = slot_fuer("pomodoro", **plan)
+    ctx = kontext(dienste, slot)
+    press = lambda **kw: plugin.on_key_down("pomodoro", {**slot.settings, **kw}, ctx)
+    plugin.render("pomodoro", slot.settings, ctx)
+    clock = plugin._hole("pomodoro", slot.settings, ctx)
+    text = lambda: (plugin._anzeige("pomodoro", slot.settings, clock),
+                    plugin._zusatz("pomodoro", slot.settings, clock))
+    state = lambda: plugin.get_state("pomodoro", slot.settings, ctx)
+
+    def finish():
+        clock.gesammelt = clock.dauer
+        plugin._runde()
+
+    check("it starts with focus, round one",
+          text() == ("25:00", "Fokus 1/2") and state() == "bereit", str(text()))
+    press()
+    check("a press starts it", clock.laeuft and state() == "work")
+    press()
+    check("another one pauses it", not clock.laeuft and state() == "pausiert"
+          and text()[1] == "pausiert", str(text()))
+    press()
+    finish()
+    check("the break starts by itself and it rings once",
+          clock.laeuft and text() == ("05:00", "Pause") and state() == "break"
+          and len(klang.gespielt) == 1 and not klang.gespielt[0]["loop"],
+          f"{text()} {klang.gespielt}")
+    finish()
+    check("focus waits for a press and flashes",
+          not clock.laeuft and clock.fertig and text() == ("25:00", "Fokus 2/2"), str(text()))
+    plugin._runde()
+    check("waiting rings only once", len(klang.gespielt) == 2)
+    press()
+    check("the press starts the second round",
+          clock.laeuft and not clock.fertig and clock.round == 2)
+    finish()
+    check("after the last round comes the long break",
+          text() == ("15:00", "lange Pause"), str(text()))
+    clock.laeuft = True
+    finish()
+    check("then it starts over", text() == ("25:00", "Fokus 1/2"), str(text()))
+
+    press()
+    foreign = {"on_press": "skip", "work": "1:00", "short_break": "1:00"}
+    plugin.on_key_down("pomodoro", foreign, ctx)
+    check("skipping from a hold keeps running with the lengths of the key",
+          clock.laeuft and text() == ("05:00", "Pause"), str(text()))
+    count = len(klang.gespielt)
+    plugin.on_key_down("pomodoro", {"on_press": "reset"}, ctx)
+    check("reset goes back to round one without a sound",
+          not clock.laeuft and text() == ("25:00", "Fokus 1/2")
+          and len(klang.gespielt) == count, str(text()))
+
+    plugin.on_dial_rotate("pomodoro", slot.settings, 5, ctx)
+    check("turning changes the current phase", text()[0] == "30:00", text()[0])
+    press()
+    clock.gesammelt = 600
+    plugin.on_dial_rotate("pomodoro", slot.settings, -60, ctx)
+    check("but never below the time already passed",
+          clock.laeuft and 0 < clock.rest() <= 1, str(clock.rest()))
+    finish()
+    finish()
+    check("the next focus has its normal length again", text()[0] == "25:00", text()[0])
+    press(on_press="reset")
+    slot.settings["work"] = "50:00"
+    plugin.render("pomodoro", slot.settings, ctx)
+    check("a length changed in the form applies", text()[0] == "50:00", text()[0])
+
+    slot.settings.update(auto_start="all", repeat=True)
+    plugin.on_tick("pomodoro", slot.settings, ctx)
+    press()
+    finish()
+    check("repeating sound loops while the break runs",
+          klang.gespielt[-1]["loop"] and clock.laeuft and clock.ringing)
+    stopped = len(klang.gestoppt)
+    press()
+    check("the first press only silences it",
+          len(klang.gestoppt) == stopped + 1 and clock.laeuft and not clock.ringing)
+    press()
+    check("the second one pauses", not clock.laeuft)
+    press()
+    finish()
+    check("focus starts by itself if wanted", clock.laeuft and clock.phase == "work")
+    press()
+    slot.settings["auto_start"] = "never"
+    plugin.on_tick("pomodoro", slot.settings, ctx)
+    finish()
+    check("and the break waits if wanted", clock.fertig and not clock.laeuft
+          and clock.phase == "long_break", f"{clock.phase} {clock.fertig}")
+
+    for kind, size in (("key", (120, 120)), ("dial", (200, 100))):
+        c = kontext(dienste, slot, index=3, input_type=kind)
+        check(f"draws as {kind}", plugin.render("pomodoro", slot.settings, c).size == size)
+
+
 async def laufzeit() -> int:
     abgleich_mit_der_konfiguration()
     verschlafene_minute()
     stapel_und_formular()
     ton_und_rahmen()
+    pomodoro_phases()
     plugin = timermod.TimerPlugin(manifest, services)
     await plugin.setup()
     klang: FakeSound = services.sound

@@ -321,6 +321,22 @@ def test_plugin():
           and look("folder", folder="a1://Projekte")["label"] == "Projekte")
     check("count of all messages, or none", look("folder", folder="a1://Inbox", counter="total")["count"] == 10
           and look("folder", counter="none")["count"] == 0)
+    known = p.bridge.state.folders
+    nested = [folder("a1", "Inbox/Listen", unread=4, total=40), folder("a1", "Inbox/Listen/Alt", unread=1, total=5),
+              folder("a1", "Inbox/Trash", "trash", 50, 500), folder("a1", "Inbox/Trash/Weg", unread=7, total=70),
+              folder("a1", "Inbox2", unread=100, total=100), folder("a1", "Inbox/Suche", virtual=True, unread=9),
+              folder("a3", "Inbox/Fremd", unread=100, total=100)]
+    p.bridge.state.folders = {**known, **{f["id"]: module.Folder(**f) for f in nested}}
+    check("subfolders count, without trash, searches and other accounts",
+          look("folder", folder="a1://Inbox")["count"] == 8
+          and look("folder", folder="a1://Inbox", counter="total")["count"] == 55,
+          str(look("folder", folder="a1://Inbox")["count"]))
+    check("also for all inboxes together", look("folder")["count"] == 1208, str(look("folder")["count"]))
+    check("a trash below the inbox still counts for itself",
+          look("folder", folder="a1://Inbox/Trash")["count"] == 57)
+    check("only the folder itself if wanted", look("folder", folder="a1://Inbox", subfolders=False)["count"] == 3
+          and look("folder", subfolders=False)["count"] == 1203)
+    p.bridge.state.folders = known
     check("large numbers are shortened", module.unread_text(1203) == "999+")
     check("the open folder has a frame", look("folder", folder="a1://Inbox")["frame"] == module.ACCENT
           and not look("folder", folder="a2://Inbox")["frame"])
