@@ -3,6 +3,14 @@
 
     ./scripts/make-plugin-screenshots.py            alle unter plugin-sources/
     ./scripts/make-plugin-screenshots.py weather    nur dieses
+    ./scripts/make-plugin-screenshots.py --from <ordner> vscode
+                                                    aus fertigen Blättern in
+                                                    <ordner>/de und <ordner>/en
+
+Jedes Bild entsteht auf Deutsch (``screenshots/``) und auf Englisch
+(``screenshots/en/``, im Manifest unter ``screenshots_i18n``). Erst wird ein
+schlichtes Blatt mit den Tasten gemalt, dann stellt :mod:`stage` es auf eine
+Bühne in der Farbe des Plugins.
 
 **Auf diesen Bildern steht nichts Erfundenes.** Jeder Name und jedes Symbol
 stammt aus dem Manifest des Plugins: die Aktionen, ihre Zustände, deren
@@ -28,12 +36,16 @@ etwas, das auf keinem Deck steht. Liegt im Plugin-Ordner ein
 ``screenshots.py`` mit einer Funktion ``erzeuge(ziel, werkzeug)``, wird die
 gerufen und ihr Ergebnis genommen — das Plugin führt sich mit seinem eigenen
 Zeichencode vor. ``werkzeug`` ist dieses Modul, damit Maße und Blattlayout
-dieselben bleiben.
+dieselben bleiben. Beschriftungen gehen dort durch ``werkzeug.wort``, die
+englischen Texte stehen im Wörterbuch ``ENGLISH`` der Datei.
 """
 
 import json
+import re
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -50,11 +62,43 @@ sys.path.insert(0, str(REPO / "backend"))
 
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
+from stage import stage  # noqa: E402
+
 SEARCH = [REPO / "plugin-sources", REPO / "backend" / "plugins"]
 ICONSET = REPO / "backend" / "plugins" / "iconset-tabler" / "icons"
 
 #: Der Ordner im Plugin, in dem die Bilder landen.
 UNTERORDNER = "screenshots"
+
+BRAND = "DECK//SWITCH"
+SPRACHEN = ("de", "en")
+
+#: Die Sprache, in der gerade gemalt wird.
+SPRACHE = "de"
+#: Übersetzungen der Beschriftungen, aus der ``screenshots.py`` des Plugins.
+WOERTER: dict[str, str] = {}
+#: Die geladenen ``screenshots.py`` der Plugins.
+GELADEN: dict = {}
+#: Beschriftungen ohne Übersetzung, am Ende eines Plugins gemeldet.
+UNUEBERSETZT: set[str] = set()
+
+#: Überschriften aller Bilder nach dem ersten.
+UEBERSCHRIFTEN = {
+    "aktionen": ("Aktionen", "Actions"),
+    "beitraege": ("Beiträge", "Contributions"),
+    "darstellungen": ("Darstellungen", "Styles"),
+    "dials": ("Auf den Dials", "On the dials"),
+    "fenster": ("Fenster", "Windows"),
+    "geteilt": ("Geteilte Zähler", "Shared counters"),
+    "messwerte": ("Messwerte", "Readings"),
+    "repository": ("Repositorys", "Repositories"),
+    "schoner": ("Bildschirmschoner", "Screensaver"),
+    "steuerung": ("Steuerung", "Controls"),
+    "tasten": ("Auf den Tasten", "On the keys"),
+    "touchstrip": ("Auf dem Touchstrip", "On the touchstrip"),
+    "uhren": ("Uhren", "Clocks"),
+    "zustaende": ("Zustände", "States"),
+}
 
 #: Ein Deck ist dunkel und die Tasten sind quadratisch — das Bild soll
 #: aussehen wie das Gerät und nicht wie eine Webseite.
@@ -249,9 +293,14 @@ def _taste(
     return bild
 
 
-def _breite() -> int:
-    """Die Innenbreite eines Blattes — vier Tasten und die Lücken dazwischen."""
-    return SPALTEN * TASTE + (SPALTEN - 1) * LUECKE
+def _breite(spalten: int = SPALTEN) -> int:
+    """Die Innenbreite eines Blattes, die Tasten und die Lücken dazwischen."""
+    return spalten * TASTE + (spalten - 1) * LUECKE
+
+
+def _spalten(anzahl: int) -> int:
+    """Viele Tasten gehen in die Breite, sonst würden sie auf der Bühne winzig."""
+    return SPALTEN if anzahl <= 3 * SPALTEN else SPALTEN + 2
 
 
 def _strip_hoehe() -> int:
@@ -259,8 +308,8 @@ def _strip_hoehe() -> int:
     return round(_breite() * STRIP_PIXEL[1] / STRIP_PIXEL[0])
 
 
-def _blatt(zeilen: int, strip: bool = False) -> Image.Image:
-    breite = RAND * 2 + _breite()
+def _blatt(zeilen: int, strip: bool = False, spalten: int = SPALTEN) -> Image.Image:
+    breite = RAND * 2 + _breite(spalten)
     hoehe = RAND * 2 + zeilen * TASTE + (zeilen - 1) * LUECKE
     if strip:
         hoehe += _strip_hoehe() + LUECKE
@@ -287,20 +336,44 @@ def _leere_taste(akzent, grund=None) -> Image.Image:
 
 
 def _text(wert) -> str:
-    """Deutscher Text aus einem Manifest-Eintrag — oder was da steht."""
+    """Text aus einem Manifest-Eintrag in der gerade gemalten Sprache."""
     if isinstance(wert, dict):
-        return wert.get("de") or wert.get("en") or ""
+        return wert.get(SPRACHE) or wert.get("en") or wert.get("de") or ""
     return str(wert or "")
+
+
+def _kurz(manifest: dict) -> str:
+    """Die Kurzfassung, ersatzweise der erste Satz der Beschreibung."""
+    kurz = _text(manifest.get("summary"))
+    if kurz:
+        return kurz
+    satz = re.split(r"(?<=[.!?])\s", _text(manifest.get("description")).strip(), maxsplit=1)[0]
+    return satz if len(satz) <= 160 else ""
+
+
+def wort(text: str) -> str:
+    """Eine Beschriftung in der gerade gemalten Sprache."""
+    if SPRACHE == "de" or text in WOERTER.values():
+        return text
+    if text in WOERTER:
+        return WOERTER[text]
+    for deutsch in sorted(WOERTER, key=len, reverse=True):
+        if text.startswith(deutsch):
+            return WOERTER[deutsch] + text[len(deutsch):]
+    if text.strip():
+        UNUEBERSETZT.add(text)
+    return text
 
 
 def _aktionen_blatt(manifest: dict, akzent) -> Image.Image:
     """Alle Aktionen des Plugins als Tastenfeld."""
     aktionen = manifest.get("actions") or []
-    zeilen = max(1, -(-len(aktionen) // SPALTEN))
+    spalten = _spalten(len(aktionen))
+    zeilen = max(1, -(-len(aktionen) // spalten))
 
-    blatt = _blatt(zeilen)
-    for i in range(zeilen * SPALTEN):
-        spalte, zeile = i % SPALTEN, i // SPALTEN
+    blatt = _blatt(zeilen, spalten=spalten)
+    for i in range(zeilen * spalten):
+        spalte, zeile = i % spalten, i // spalten
         if i >= len(aktionen):
             _setze(blatt, _leere_taste(akzent), spalte, zeile)
             continue
@@ -340,10 +413,11 @@ def _zustaende_blatt(manifest: dict, akzent) -> Image.Image | None:
     if not eintraege:
         return None
 
-    zeilen = max(1, -(-len(eintraege) // SPALTEN))
-    blatt = _blatt(zeilen)
-    for i in range(zeilen * SPALTEN):
-        spalte, zeile = i % SPALTEN, i // SPALTEN
+    spalten = _spalten(len(eintraege))
+    zeilen = max(1, -(-len(eintraege) // spalten))
+    blatt = _blatt(zeilen, spalten=spalten)
+    for i in range(zeilen * spalten):
+        spalte, zeile = i % spalten, i // spalten
         if i >= len(eintraege):
             _setze(blatt, _leere_taste(akzent), spalte, zeile)
             continue
@@ -419,40 +493,34 @@ def _eigene_bilder(ordner: Path, ziel: Path) -> list[str] | None:
 
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(f"bilder_{ordner.name}", datei)
-    if spec is None or spec.loader is None:
-        return None
-    modul = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = modul
-    spec.loader.exec_module(modul)
+    # Einmal für alle Sprachen geladen, damit eine Messreihe nur einmal läuft.
+    name = f"bilder_{ordner.name}"
+    modul = GELADEN.get(ordner.name)
+    if modul is None:
+        spec = importlib.util.spec_from_file_location(name, datei)
+        if spec is None or spec.loader is None:
+            return None
+        modul = importlib.util.module_from_spec(spec)
+        sys.modules[name] = GELADEN[ordner.name] = modul
+        spec.loader.exec_module(modul)
     erzeuge = getattr(modul, "erzeuge", None)
     if erzeuge is None:
         print(f"  ! {ordner.name}: screenshots.py ohne erzeuge(), übersprungen")
         return None
-    return list(erzeuge(ziel, sys.modules[__name__]))
+    WOERTER.clear()
+    UNUEBERSETZT.clear()
+    WOERTER.update(getattr(modul, "ENGLISH", {}))
+    return [Path(pfad).name for pfad in erzeuge(ziel, sys.modules[__name__])]
 
 
-def baue(ordner: Path) -> bool:
-    datei = ordner / "manifest.json"
-    if not datei.is_file():
-        return False
-
-    manifest = json.loads(datei.read_text(encoding="utf-8"))
-    akzent = _parse(manifest.get("accent"))
-    ziel = ordner / UNTERORDNER
-    ziel.mkdir(exist_ok=True)
-
-    bilder: list[str] = []
-
+def _blaetter(ordner: Path, manifest: dict, ziel: Path) -> list[str]:
+    """Malt die schlichten Blätter in der eingestellten Sprache, liefert ihre Namen."""
     eigene = _eigene_bilder(ordner, ziel)
     if eigene is not None:
-        manifest["screenshots"] = eigene[:3]
-        datei.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-                         encoding="utf-8")
-        print(f"  ✔ {ordner.name:14} {len(eigene)} Bild(er) vom Plugin selbst: "
-              f"{', '.join(eigene)}")
-        return True
+        return eigene
 
+    akzent = _parse(manifest.get("accent"))
+    bilder: list[str] = []
     if manifest.get("type") in ("screensaver", "wallpaper"):
         try:
             schoner = _schoner_blatt(ordner, manifest)
@@ -461,26 +529,75 @@ def baue(ordner: Path) -> bool:
             schoner = None
         if schoner is not None:
             schoner.save(ziel / "schoner.png")
-            bilder.append(f"{UNTERORDNER}/schoner.png")
+            bilder.append("schoner.png")
 
     if manifest.get("actions"):
         _aktionen_blatt(manifest, akzent).save(ziel / "aktionen.png")
-        bilder.append(f"{UNTERORDNER}/aktionen.png")
+        bilder.append("aktionen.png")
 
     zustaende = _zustaende_blatt(manifest, akzent)
     if zustaende is not None:
         zustaende.save(ziel / "zustaende.png")
-        bilder.append(f"{UNTERORDNER}/zustaende.png")
+        bilder.append("zustaende.png")
+    return bilder
 
-    if not bilder:
-        print(f"  – {ordner.name}: nichts zu zeigen")
+
+def baue(ordner: Path, quelle: Path | None = None) -> bool:
+    """Malt alle Bilder eines Plugins neu. Scheitert eines, bleiben die alten stehen."""
+    global SPRACHE
+    datei = ordner / "manifest.json"
+    if not datei.is_file():
         return False
 
-    # Höchstens drei nimmt die Detailansicht an — mehr wäre eine Diashow.
-    manifest["screenshots"] = bilder[:3]
-    datei.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    from deckswitch import texte
 
-    print(f"  ✔ {ordner.name:14} {len(bilder)} Bild(er): {', '.join(bilder)}")
+    texte.verbinde_sprache(lambda: SPRACHE)
+    manifest = json.loads(datei.read_text(encoding="utf-8"))
+    namen: dict[str, list[str]] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        fertig = Path(tmp) / "fertig"
+        for SPRACHE in SPRACHEN:
+            roh = quelle / SPRACHE if quelle else Path(tmp) / SPRACHE
+            try:
+                if quelle:
+                    vorhanden = [Path(p).name for p in manifest.get("screenshots") or []]
+                    blaetter = [n for n in vorhanden if (roh / n).is_file()]
+                else:
+                    roh.mkdir()
+                    blaetter = _blaetter(ordner, manifest, roh)
+            except (Exception, SystemExit) as exc:  # noqa: BLE001 — die anderen sollen trotzdem
+                print(f"  ! {ordner.name}: übersprungen, {exc}")
+                return False
+            # Höchstens drei nimmt die Detailansicht an — mehr wäre eine Diashow.
+            namen[SPRACHE] = blaetter[:3]
+            ziel = fertig if SPRACHE == "de" else fertig / SPRACHE
+            ziel.mkdir(parents=True, exist_ok=True)
+            eigenes = GELADEN.get(ordner.name)
+            ueberschriften = UEBERSCHRIFTEN | getattr(eigenes, "HEADINGS", {})
+            for nummer, name in enumerate(namen[SPRACHE]):
+                stamm = Path(name).stem
+                with Image.open(roh / name) as blatt:
+                    stage(
+                        blatt,
+                        name=_text(manifest.get("name")),
+                        summary=_kurz(manifest),
+                        heading=ueberschriften[stamm][SPRACHEN.index(SPRACHE)] if nummer else "",
+                        accent=manifest.get("accent") or "",
+                        brand=BRAND,
+                        icon=ordner / (manifest.get("icon") or "icon.png"),
+                    ).save(ziel / name, optimize=True)
+        if not namen["de"] or namen["de"] != namen["en"]:
+            print(f"  – {ordner.name}: nichts zu zeigen")
+            return False
+        shutil.rmtree(ordner / UNTERORDNER, ignore_errors=True)
+        shutil.copytree(fertig, ordner / UNTERORDNER)
+
+    manifest["screenshots"] = [f"{UNTERORDNER}/{n}" for n in namen["de"]]
+    manifest["screenshots_i18n"] = {"en": [f"{UNTERORDNER}/en/{n}" for n in namen["en"]]}
+    datei.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"  ✔ {ordner.name:14} {len(namen['de'])} Bild(er) je Sprache: {', '.join(namen['de'])}")
+    if UNUEBERSETZT:
+        print(f"    in beiden Sprachen gleich: {', '.join(sorted(UNUEBERSETZT))}")
     return True
 
 
@@ -488,6 +605,13 @@ def main(argv: list[str]) -> int:
     if not ICONSET.is_dir():
         print(f"Symbolsatz nicht gefunden: {ICONSET}", file=sys.stderr)
         return 1
+
+    quelle = None
+    if argv[:1] == ["--from"]:
+        if len(argv) != 3:
+            print("Aufruf: --from <ordner> <plugin>", file=sys.stderr)
+            return 1
+        quelle, argv = Path(argv[1]), argv[2:]
 
     gewuenscht = set(argv)
     gebaut = 0
@@ -499,7 +623,7 @@ def main(argv: list[str]) -> int:
                 continue
             if not gewuenscht and wurzel.name != "plugin-sources":
                 continue
-            if baue(ordner):
+            if baue(ordner, quelle):
                 gebaut += 1
 
     print(f"\n{gebaut} Plugin(s) mit Bildern versehen.")
